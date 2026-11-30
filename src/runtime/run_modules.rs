@@ -525,6 +525,11 @@ impl Interpreter {
         let saved_source_file =
             crate::parser::set_parser_source_file(Some(source_path.to_string_lossy().to_string()));
         let saved_module_unit = crate::parser::set_parser_module_unit(true);
+        // mrak: a module is rak only as a `.rakmod` (ADR mrak-0003).
+        let _rak_mode = crate::parser::rak::UnitModeGuard::enter(crate::parser::rak::unit_mode(
+            &source_path.to_string_lossy(),
+            true,
+        ));
         let parse = || {
             parse_dispatch::parse_compilation_unit_of(&preprocessed)
         };

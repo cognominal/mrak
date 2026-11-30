@@ -99,7 +99,13 @@ impl Interpreter {
         // Like a module's, the required file's own `use`s load in its prologue
         // (see `parse_module_source_in`).
         let saved_module_unit = crate::parser::set_parser_module_unit(true);
+        // mrak: a required file is rak only as a `.rak` / `.rakmod` (ADR mrak-0003).
+        let rak_mode = crate::parser::rak::UnitModeGuard::enter(crate::parser::rak::unit_mode(
+            &path.to_string_lossy(),
+            true,
+        ));
         let result = parse_dispatch::parse_compilation_unit_of(&preprocessed);
+        drop(rak_mode);
         crate::parser::set_parser_module_unit(saved_module_unit);
         crate::parser::set_parser_source_file(saved_source_file);
         crate::parser::clear_parser_lib_paths();

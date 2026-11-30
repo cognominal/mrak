@@ -16,13 +16,15 @@ This file holds only future work; a task leaves it when it is done.
 
 In this order, each step reusing the one before:
 
-1. The rak mode gate and the `mrak` binary (ADR mrak-0003).
-2. Naked strings and spacing as syntax: `f foo bar` passes two arguments.
-3. Dotty subscripts.
-4. The `~` and `#` sigils: mutsu's comment scanner, the parser, the lowering and
+1. Naked strings and spacing as syntax: `f foo bar` passes two arguments. Each
+   feature asks `parser::rak::is_rak_mode()` and ships with a gating test.
+2. Dotty subscripts.
+3. The `~` and `#` sigils: mutsu's comment scanner, the parser, the lowering and
    native values.
-5. Indentation as syntax, then tree expressions.
-6. myaml.
+4. Indentation as syntax, then tree expressions.
+5. myaml.
+
+Open issues are in `.scratch/`.
 
 ## Layer 2: the shell runtime
 

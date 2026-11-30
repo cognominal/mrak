@@ -121,10 +121,12 @@ pub(crate) fn register_rakuast_user_sub_binding(stmt: &crate::ast::Stmt) {
 pub(crate) mod forward_code_vars;
 pub(crate) mod helpers;
 pub(crate) mod infix_stopper;
+// mrak: the rak mode gate and rak's syntax (ADR mrak-0002, mrak-0003).
 pub(in crate::parser) mod memo;
 pub(crate) mod no_execute;
 mod outer_redecl;
 pub(crate) mod p6_frame_state;
+pub(crate) mod rak;
 pub(crate) use stmt::decl::typed_default_expr;
 pub(crate) use stmt::decl::{ANON_SUBSET_PREFIX, mint_anon_subset_name};
 mod parse_result;

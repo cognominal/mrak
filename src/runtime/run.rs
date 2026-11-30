@@ -597,6 +597,9 @@ impl Interpreter {
         // `$?FILE` folds to the file of the compilation unit being parsed (see
         // the parser's scalar-var twigil handling); for the mainline that is the
         // script itself.
+        // mrak: the main program's rak mode (ADR mrak-0003).
+        let _rak_mode =
+            crate::parser::rak::UnitModeGuard::enter(crate::parser::rak::unit_mode(&source_file, false));
         let saved_source_file = crate::parser::set_parser_source_file(Some(source_file));
         // The parse loads each `use`d module as it reaches it (ADR-17558).
         let parse_result =

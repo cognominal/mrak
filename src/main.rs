@@ -79,7 +79,8 @@ fn report_uncaught(
 /// guard fires at a comparable depth wherever user code runs.
 const MAIN_THREAD_STACK_SIZE: usize = 256 * 1024 * 1024;
 
-fn main() {
+// mrak: `pub(crate)` so `src/bin/mrak.rs` can run it (ADR mrak-0003).
+pub(crate) fn main() {
     // Before anything else: a fatal signal from here on writes a crash report
     // (to stderr, or $MUTSU_CRASH_DIR/<pid>.txt) naming the signal, fault
     // address, pid and argv, then re-raises. Two syscalls now, no files created until a crash.

@@ -55,6 +55,10 @@ mod opcode_param_fills;
 mod param_destructure;
 mod parse_dispatch;
 mod parser;
+/// mrak: what the `mrak` binary needs from the library (ADR mrak-0003).
+pub mod mrak {
+    pub use crate::parser::rak::{force_rak_mode, is_rak_mode};
+}
 mod placeholder_order;
 pub(crate) mod precomp;
 pub(crate) mod precomp_codec;
