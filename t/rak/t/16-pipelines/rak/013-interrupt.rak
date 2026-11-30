@@ -1,0 +1,20 @@
+use Test;
+
+plan 5;
+
+# ^C while an irak submission runs sets a flag that rak code checks
+# between stages and at each value a stage reads (rak-plans/features/tem.md).
+
+my $pulled = 0;
+my $endless = (1..Inf).map({ $pulled++; $_ });
+RAK-INTERRUPT(1);
+throws-like { ($endless | ->map(* * 2) | ->head(5)).List }, Exception,
+  message => 'interrupted', 'a stage stops at the next value it reads';
+ok $pulled < 2, 'before reading the rest';
+throws-like { seq 1 3 | ->elems }, Exception, message => 'interrupted',
+  'a command\'s lines too';
+RAK-INTERRUPT(0);
+is ((1..3) | ->map(* * 2) | ->sum), 12, 'with the flag down, the pipeline runs';
+is (seq 1 3 | ->elems), 3, 'and so do a command\'s lines';
+
+# vim: expandtab shiftwidth=4 ft=raku

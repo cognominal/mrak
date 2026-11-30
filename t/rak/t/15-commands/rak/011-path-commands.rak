@@ -1,0 +1,27 @@
+use Test;
+
+plan 7;
+
+# A command spelled as a path: `./x`, `../x`, `~/x`, `~name/x`, and `/x` when
+# it names a file.
+
+my $dir = $*HOME->add(".rak-path-commands-test");
+$dir->mkdir;
+my $s = $dir->add('s.sh');
+$s->spurt("#!/bin/sh\necho \"ran \$*\"\n");
+$s->chmod(0o755);
+
+is (/bin/echo abs), "abs\n", 'an absolute path';
+cd $dir
+is (./s.sh a b), "ran a b\n", 'a relative path';
+is (../.rak-path-commands-test/s.sh c), "ran c\n", 'one with `..`';
+cd /
+is (~/.rak-path-commands-test/s.sh d), "ran d\n", '`~/…`';
+my $user = ~$*USER;
+is EVAL("(~$user/.rak-path-commands-test/s.sh e)"), "ran e\n", '`~name/…`';
+$_ = 'abc';
+ok /b/, '`/…/` is still a match';
+is (/bin/echo x | ^tr a-z A-Z), "X\n", 'a path command starts a pipeline';
+
+$s->unlink;
+$dir->rmdir;

@@ -311,6 +311,14 @@ def category_for(stem: str) -> str | None:
     return cat
 
 
+def walk_t():
+    """os.walk("t"), skipping mrak's t/rak/ and t/mrak/ (ADR mrak-0002)."""
+    for dirpath, dirnames, names in os.walk("t"):
+        if dirpath == "t":
+            dirnames[:] = [d for d in dirnames if d not in ("rak", "mrak")]
+        yield dirpath, dirnames, names
+
+
 def plan(root: str) -> tuple[list[tuple[str, str]], list[str]]:
     tdir = os.path.join(root, "t")
     moves, unplaced = [], []
@@ -332,7 +340,7 @@ def existing_paths(basename: str) -> list[str]:
     """Every `t/**/<basename>` already on disk (basenames are unique, §5)."""
     return sorted(
         os.path.join(dirpath, basename)
-        for dirpath, _, names in os.walk("t")
+        for dirpath, _, names in walk_t()
         if basename in names
     )
 
@@ -413,7 +421,7 @@ def main() -> int:
         # holding: every placed file is where the rules say it goes, which is
         # what makes the layout reproducible rather than a one-off sort.
         wrong, unruled = [], []
-        for dirpath, _, names in os.walk("t"):
+        for dirpath, _, names in walk_t():
             for name in names:
                 if not name.endswith(".t"):
                     continue
@@ -434,7 +442,7 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 1
-        total = sum(1 for _, _, ns in os.walk("t") for n in ns if n.endswith(".t"))
+        total = sum(1 for _, _, ns in walk_t() for n in ns if n.endswith(".t"))
         print(f"t/ layout matches the rules ({total} files)")
         return 0
 

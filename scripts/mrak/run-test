@@ -1,0 +1,26 @@
+#!/bin/bash
+# prove's interpreter for `make mrak-test`: picks the binary by the test's extension.
+#
+#   .rak, .t  → mrak    (rak mode)
+#   .raku     → mutsu   (gating tests: the same text must stay plain Raku)
+#
+# MRAK_BIN and MUTSU_BIN override the binaries (default: target/debug/). Every run is
+# capped at 30 s, as AGENTS.md asks for any mutsu run.
+
+set -uo pipefail
+
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+mrak="${MRAK_BIN:-$root/target/debug/mrak}"
+mutsu="${MUTSU_BIN:-$root/target/debug/mutsu}"
+
+file="${!#}"
+case "$file" in
+    *.raku) bin="$mutsu" ;;
+    *)      bin="$mrak" ;;
+esac
+
+if [ ! -x "$bin" ]; then
+    echo "Bail out! $bin is missing; run cargo build" >&2
+    exit 1
+fi
+exec timeout 30 "$bin" "$@"

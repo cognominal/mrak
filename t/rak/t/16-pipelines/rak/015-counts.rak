@@ -1,0 +1,33 @@
+use Test;
+
+plan 6;
+
+# While TEM runs a submission it counts what each stage of its pipelines
+# outputs, keyed by the stage's offset (rak-plans/features/tem.md#counts).
+# The counts in offset order, `?` for a command's output to a command.
+sub counts() {
+    my $c = RAK-STAGE-COUNTS();
+    my @k = sort(-> $a, $b { +$a <=> +$b }, keys($c));
+    join(' ', map(-> $k { my $v = $c{$k}; $v<unknown> && !$v<count> ?? '?' !! $v<count> }, @k))
+}
+
+my $n = (^printf "a\nb\nc\n" | ->grep(/<[ab]>/) | ->elems);
+is counts(), '', 'nothing unless counting';
+
+RAK-STAGE-COUNTING(True);
+$n = (^printf "a\nb\nc\n" | ->grep(/<[ab]>/) | ->elems);
+is counts(), '3 2 1', 'lines a command read, values a stage output';
+
+RAK-STAGE-COUNTING(True);
+for ^3 { my @x = (<1 2 3 4 5> | ->map(* * 2) | ->head(2)) }
+is counts(), '15 6 6', 'the runs of a stage add up';
+
+RAK-STAGE-COUNTING(True);
+$n = (^printf "a\nb\n" | ^cat | ^wc -l);
+is counts(), '? ? 1', 'a command feeding a command is not counted';
+
+RAK-STAGE-COUNTING(True); RAK-COUNT-PIPES(True);
+$n = (^printf "a\nb\n" | ^cat | ^wc -l);
+is counts(), '2 2 1', 'unless count-pipes is on: rak relays the lines';
+is +$n, 2, 'and they reach the command';
+RAK-STAGE-COUNTING(False);

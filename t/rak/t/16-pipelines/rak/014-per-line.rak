@@ -1,0 +1,20 @@
+use Test;
+
+plan 8;
+
+# A bare s/// or tr/// stage runs per line, sed-style, and outputs each
+# line changed (docs/adr/0010-s-and-tr-stages-run-per-line.md).
+
+is join(',', (^printf "ab\nca\n" | s/a/_/)), '_b,c_', 's/// per line of a command';
+is join(',', (<ab ca> | s:g/a/_/ | tr/b/B/)), '_B,c_', 'per value, and tr///';
+is join(',', ("ab\nca" | tr/a/X/)), 'Xb,cX', 'a string\'s lines';
+is ("x\ny" | S/\n/ /), 'x y', 'S/// still gets the whole input';
+$_ = 'kept';
+my @r = (<aa> | s/a/X/);
+is $_, 'kept', 'the outer $_ is left alone';
+is-deeply @r, ['Xa'], 'without :g, once per line';
+is (^printf "a\nb\n" | s/a/z/ | ->elems), 2, 'later stages get the lines';
+$_ = 'abc'; tr/a/X/;
+is $_, 'Xbc', 'tr/// parses in rak';
+
+# vim: expandtab shiftwidth=4 ft=raku

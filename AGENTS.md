@@ -28,8 +28,13 @@ These rules override the upstream rules below wherever they clash:
 - **rak mode** is on for `.rak` / `.rakmod` sources, under `MRAK_MODE=1`, and in the
   `mrak` binary. Nothing of rak may leak into a `.raku` source
   ([ADR mrak-0003](docs/adr/mrak-0003-rak-mode-gate-and-the-mrak-binary.md)).
-- **Tests**: `t/rak/` is a read-only copy of rak's tests, pinned to a rak commit; mrak's
-  own tests go in `t/mrak/`. `make mrak-test` runs both, apart from `make test`.
+- **Tests**: `t/rak/` is a read-only copy of rak's tests at rak's own paths
+  (`t/rak/t/<group>/rak/…`), pinned to the commit in `t/rak/RAK_COMMIT` and refreshed only
+  by `make mrak-sync-rak-tests`. mrak's own tests go in `t/mrak/`. `make mrak-test` runs
+  `t/mrak/` and the rak tests listed in `mrak-test-whitelist.txt` (from `t/rak/`, so rak's
+  relative paths resolve), `.raku` gating tests through `mutsu` and the rest through
+  `mrak`. Add a rak test to the whitelist when it passes cleanly; never drop one for a
+  regression. `make test` runs neither, and upstream's layout checks skip both folders.
 - **A deliberate difference from rak** is recorded in `mrak-docs/divergences.md` with a
   repro, both outputs and the reason. Whether to diverge is the user's decision.
 

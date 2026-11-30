@@ -1,0 +1,2 @@
+# The rak tests (paths under t/rak/) that mrak passes; `make mrak-test` runs these.
+# Add a file when prove passes it cleanly. Keep the list sorted (LC_ALL=C).

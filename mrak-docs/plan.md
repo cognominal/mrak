@@ -4,13 +4,10 @@ mrak implements the rak language on mutsu. rak's documentation is the spec; this
 says what mrak does next. Decisions are in `docs/adr/mrak-*.md`, terms in
 [GLOSSARY.md](../GLOSSARY.md), differences from rak in [divergences.md](divergences.md).
 
-## Setup
+This file holds only future work; a task leaves it when it is done.
 
-- `make mrak-test`: runs `t/rak/` and `t/mrak/` through `mrak`, and the gating
-  tests through `mutsu`. Kept out of `make test`.
-- `t/rak/`: a read-only copy of rak's `t/*/rak/` tests, refreshed by a script that
-  records the rak commit it copied.
-- Exclude `t/rak/` and `t/mrak/` from upstream's `t/` layout check.
+## Routine
+
 - The weekly upstream merge (ADR mrak-0002).
 - CI: none for now (Actions off on the fork). Add one workflow on pushes to `mrak`
   running `cargo build` and `make mrak-test` once the tests matter.

@@ -1,0 +1,28 @@
+use Test;
+
+plan 14;
+
+# In rak, `|` is always the pipe, after any expression, and never the `any`
+# junction (docs/adr/0011-pipe-is-always-the-pipe.md).
+
+is ([ 'b', 'c' ] | ->elems), 2, 'an array literal starts a pipeline';
+is (<a b c> | ->elems), 3, 'a word list';
+is ((3, 1, 2) | ->sort | ->head), 1, 'more stages';
+is (1 | { $_ + 1 }), 2, 'a block stage';
+is (%(n => 3) | .<n>), 3, 'a dotty stage';
+my $a = 4;
+is ($a | { $_ * 3 }), 12, 'a variable';
+is ((1, 2, 3)
+  | ->map(* * 2)
+  | ->sum), 12, 'a line starting with `|` continues the pipeline';
+my @r = ((1, 2) | ->elems);
+is-deeply @r, [2], 'a `|` inside parentheses is that group\'s pipeline';
+is ((1, 2, 3)|->elems), 3, 'an unspaced `|` pipes';
+is (('ab', 'cd') | ->grep(/a|x/) | ->elems), 1, 'a `|` in a regex is alternation';
+is (('a/b', 'c') | ->grep({ $_ ~~ /'/'|z/ }) | ->elems), 1, 'in a quoted regex too';
+sub count(*@a) { elems(@a) }
+my @x = 1, 2, 3;
+is (count |@x), 3, 'a `|` in term position is the slip';
+isa-ok any(1, 2), Junction, 'a junction is written any(…)';
+throws-like 'say(1 | 2)', X::Comp, :message(/'any(…)'/),
+  'a `|` outside a pipeline is an error';

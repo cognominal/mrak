@@ -108,6 +108,10 @@ is_subcategory() {
 
 cd "$(dirname "$0")/.." || exit 1
 
+# mrak: t/rak/ (a copy of rak's tests) and t/mrak/ have their own layout and runner
+# (`make mrak-test`, ADR mrak-0002); every scan below skips them.
+find_t() { find t \( -path t/rak -o -path t/mrak \) -prune -o "$@" -print; }
+
 status=0
 
 # --- directories directly under t/ -----------------------------------------
@@ -119,6 +123,7 @@ status=0
 for dir in t/*/; do
   [ -d "$dir" ] || continue
   name="${dir#t/}"; name="${name%/}"
+  case "$name" in rak|mrak) continue ;; esac  # mrak
   if is_support_dir "$name" || is_category "$name"; then continue; fi
   [ -n "$(find "$dir" -name '*.t' -type f -print -quit)" ] || continue
   echo "t/$name/ is neither a known category nor a support directory." >&2
@@ -166,7 +171,7 @@ while IFS= read -r f; do
       status=1
     fi
   fi
-done < <(find t -name '*.t' -type f | sort)
+done < <(find_t -name '*.t' -type f | sort)
 
 # --- basename uniqueness ----------------------------------------------------
 # Several tools index tests by basename rather than path (scripts/test-module-
@@ -174,18 +179,18 @@ done < <(find t -name '*.t' -type f | sort)
 # docs/ reference names them that way. See docs/t-directory-layout.md §5.
 # `sed`, not `find -printf`: -printf is a GNU extension and this script also
 # runs on a developer's machine.
-dupes=$(find t -name '*.t' -type f | sed 's|.*/||' | sort | uniq -d)
+dupes=$(find_t -name '*.t' -type f | sed 's|.*/||' | sort | uniq -d)
 if [ -n "$dupes" ]; then
   echo "duplicate test basenames (they must be globally unique, see docs/t-directory-layout.md §5):" >&2
   while IFS= read -r d; do
     [ -n "$d" ] || continue
-    find t -name "$d" -type f | sed 's|^|    |' >&2
+    find_t -name "$d" -type f | sed 's|^|    |' >&2
   done <<< "$dupes"
   status=1
 fi
 
 if [ $status -eq 0 ]; then
-  count=$(find t -name '*.t' -type f | wc -l)
+  count=$(find_t -name '*.t' -type f | wc -l)
   echo "t/ layout OK ($count tests, all in category directories)"
 fi
 exit $status

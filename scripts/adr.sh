@@ -33,9 +33,10 @@ ADR_DIR=${ADR_DIR:-docs/adr}
 # landed (0137 via #10475, 0138) as the scheme changed.
 LEGACY_MAX=138
 
-# The ADR files, one per line, sorted by number.
+# The ADR files, one per line, sorted by number. mrak: its own mrak-NNNN ADRs follow
+# mrak's numbering, not upstream's (ADR mrak-0002), and are left out.
 adr_files() {
-    find "$ADR_DIR" -maxdepth 1 -type f -name '*.md' ! -name README.md -printf '%f\n' |
+    find "$ADR_DIR" -maxdepth 1 -type f -name '*.md' ! -name README.md ! -name 'mrak-*' -printf '%f\n' |
         sort -t- -k1,1n
 }
 

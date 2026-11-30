@@ -283,3 +283,6 @@ check-pipefail:
 
 check-roast-whitelist:
 	LC_ALL=C sort -c roast-whitelist.txt
+
+# mrak (ADR mrak-0002)
+-include mrak.mk

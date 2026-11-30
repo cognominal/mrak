@@ -1,0 +1,22 @@
+use Test;
+
+plan 8;
+
+# A leading `~` is a home directory: `~` and `~/…` the user's own, `~name/…`
+# user name's. Without the slash, `~name` is a `~` variable.
+
+my $home = ~$*HOME;
+my $root = '/etc/passwd'->IO->lines->first(*->starts-with('root:'))->split(':')[5];
+is (^printf '[%s]' ~), "[$home]", '`~` alone';
+is (^printf '[%s]' ~/x/y), "[$home/x/y]", '`~/…`';
+is (^printf '[%s]' ~root/x), "[$root/x]", "a user name and a slash: that user's home";
+is (^printf '[%s]' a~/b), '[a~/b]', 'only a leading `~`';
+my ~v = 'str';
+is (^printf '[%s]' ~v), '[str]', '`~name` without a slash is a variable';
+dies-ok { ^printf '[%s]' ~no-such-user-here/x }, 'an unknown user dies';
+my $f = "$home/.rak-tilde-test";
+^printf ok >~/.rak-tilde-test;
+my $back <~/.rak-tilde-test;
+is $back, 'ok', '`>~/…` and `<~/…` redirect to the home directory';
+^rm $f;
+nok $f->IO->e, 'cleaned up';
