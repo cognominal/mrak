@@ -9,7 +9,8 @@
 # t/rak/t/packages/…): tests run with t/rak/ as their working directory, where rak's
 # cwd-relative `use lib 't/packages/…'` and `$*PROGRAM.parent(4)` still resolve.
 # t/rak/RAK_COMMIT records the commit. t/rak/ is read-only otherwise: change rak, then
-# sync again (ADR mrak-0001).
+# sync again (ADR mrak-0001). rak's GLOSSARY.md is merged into mrak's from the same
+# commit (merge-rak-glossary.py).
 
 set -euo pipefail
 
@@ -35,5 +36,6 @@ for f in "${files[@]}"; do
     git -C "$repo" show "$commit:$f" > "$dest/$f"
 done
 printf '%s\n' "$commit" > "$dest/RAK_COMMIT"
+git -C "$repo" show "$commit:GLOSSARY.md" | "$root/scripts/mrak/merge-rak-glossary.py" "$commit"
 
 echo "copied ${#files[@]} files from rak $(git -C "$repo" log -1 --format='%h %s' "$commit")"
