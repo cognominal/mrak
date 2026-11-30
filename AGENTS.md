@@ -1,5 +1,44 @@
 # AGENTS.md
 
+## mrak: read this first
+
+This checkout is **mrak**, a second implementation of the rak language on top of mutsu
+(`cognominal/mrak`, branch `mrak`). Terms are in [GLOSSARY.md](GLOSSARY.md), mrak's
+documents in [mrak-docs/](mrak-docs/plan.md), and its decisions in
+`docs/adr/mrak-*.md`. rak (`cognominal/rak`) is the spec: its documentation and tests
+define what a rak program does. Read it, never change it from here, and put nothing
+mrak-specific in the rak repository.
+
+These rules override the upstream rules below wherever they clash:
+
+- **Work on the `mrak` branch** and push it to `origin` (`cognominal/mrak`). There are
+  no PRs, no claim comments and no lanes. The upstream rules about `main`, PRs,
+  auto-merge, `news/` and the GitHub issue queue do not apply.
+- **Never post anything to `tokuhirom/mutsu`** (issue, PR, comment) unless the user asks.
+  `upstream` is a remote to merge from, nothing more.
+- **Issues** are Markdown files under `.scratch/`.
+- **Commits** start with `[purpose STATE]`, where purpose is the session's name (ask for
+  one if the session has none) and STATE is one or more of SPEC, WIP, FIX. A merge of
+  upstream is `[upstream MERGE] …`.
+- **ADRs** are `docs/adr/mrak-NNNN-kebab-title.md`, numbered in their own sequence, so they
+  never collide with upstream's issue-numbered ADRs.
+- **Keep rak code in its own files** (`src/parser/rak/` and the matching folders under
+  `src/compiler/`, `src/rakuast/` and `src/runtime/`), with only small hooks in mutsu's
+  files, so the weekly upstream merge stays cheap ([ADR mrak-0002](docs/adr/mrak-0002-follow-upstream-with-rak-code-in-its-own-files.md)).
+- **rak mode** is on for `.rak` / `.rakmod` sources, under `MRAK_MODE=1`, and in the
+  `mrak` binary. Nothing of rak may leak into a `.raku` source
+  ([ADR mrak-0003](docs/adr/mrak-0003-rak-mode-gate-and-the-mrak-binary.md)).
+- **Tests**: `t/rak/` is a read-only copy of rak's tests, pinned to a rak commit; mrak's
+  own tests go in `t/mrak/`. `make mrak-test` runs both, apart from `make test`.
+- **A deliberate difference from rak** is recorded in `mrak-docs/divergences.md` with a
+  repro, both outputs and the reason. Whether to diverge is the user's decision.
+
+Every other upstream rule still binds, above all the code rules: no slow paths,
+`// Cost:` lines, one implementation per primitive, the layering bans, the trust
+boundaries.
+
+## Upstream mutsu rules
+
 Guidance for coding agents (Claude Code, Codex, ...) working in this repository. It is the
 **single** instruction file: there is deliberately no `CLAUDE.md` — Claude Code reads `AGENTS.md`
 only when a project has no `CLAUDE.md` (since v2.1.277), so adding one back would hide this file
