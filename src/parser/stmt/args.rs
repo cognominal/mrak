@@ -173,6 +173,13 @@ fn parse_stmt_call_args_inner(
                 r = r3;
                 continue;
             }
+            // mrak: a juxtaposed naked word is one more argument.
+            if crate::parser::rak::juxtaposed(r, r2) {
+                let (r3, arg) = parse_single_call_arg(r2)?;
+                args.push(arg);
+                r = r3;
+                continue;
+            }
             if !r2.starts_with(',') {
                 crate::parser::primary::regex::reject_loose_infix_after_arg(r2)?;
                 // Try closing paren
@@ -294,6 +301,13 @@ pub(super) fn parse_remaining_call_args(input: &str) -> PResult<'_, Vec<CallArg>
         {
             args.push(arg);
             rest = r3;
+            continue;
+        }
+        // mrak: a juxtaposed naked word is one more argument.
+        if crate::parser::rak::juxtaposed(rest, r) {
+            let (r, arg) = parse_single_call_arg_listop(r)?;
+            args.push(arg);
+            rest = r;
             continue;
         }
         if !r.starts_with(',') {

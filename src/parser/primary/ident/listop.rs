@@ -235,6 +235,14 @@ pub(crate) fn parse_expr_listop_args(input: &str, name: String) -> PResult<'_, E
             r = r3;
             continue;
         }
+        // mrak: a juxtaposed naked word is one more argument.
+        if crate::parser::rak::juxtaposed(r, r2) {
+            let (r3, arg) = call_arg_expr(r2)?;
+            let (r3, arg) = extend_listop_arg_list_infix(r3, input, arg)?;
+            args.push(arg);
+            r = r3;
+            continue;
+        }
         if !r2.starts_with(',') || r2.starts_with(",,") {
             reject_two_terms_boundary(r, r2)?;
             break;
@@ -488,6 +496,14 @@ pub(crate) fn make_call_expr_from_listop_args<'a>(
         let (r2, _) = ws(r)?;
         // Adjacent colonpairs without commas: foo :a :b :c or foo :a:b:c
         if let Some((r3, arg)) = try_adjacent_colonpair_arg(r2) {
+            args.push(arg);
+            r = r3;
+            continue;
+        }
+        // mrak: a juxtaposed naked word is one more argument.
+        if crate::parser::rak::juxtaposed(r, r2) {
+            let (r3, arg) = parse_listop_arg(r2)?;
+            let (r3, arg) = extend_listop_arg_list_infix(r3, input, arg)?;
             args.push(arg);
             r = r3;
             continue;

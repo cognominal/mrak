@@ -15,6 +15,11 @@
 //! A nested parse that is not a compilation unit (an `EVAL`, a regex code block)
 //! keeps the mode in force when it runs.
 
+mod core_names;
+mod naked;
+
+pub(crate) use naked::{juxtaposed, naked_string_term};
+
 use std::cell::Cell;
 use std::path::Path;
 use std::sync::OnceLock;
@@ -68,6 +73,22 @@ fn unit_mode_with(path: &str, is_module: bool, main_default: bool) -> bool {
         Some("raku" | "rakumod" | "pm6" | "pm" | "p6") => false,
         _ => main_default,
     }
+}
+
+/// The length of the method-call dot `input` starts with: `.` in Raku and
+/// rak, and rak's `->` when a method name, `$var` or `&f` follows it
+/// (`@args->elems`), or 0.
+// Cost: O(1).
+pub(crate) fn method_dot_len(input: &str) -> usize {
+    if input.starts_with('.') && !input.starts_with("..") {
+        return 1;
+    }
+    let Some(after) = input.strip_prefix("->") else {
+        return 0;
+    };
+    let named = after
+        .starts_with(|c: char| c == '$' || c == '&' || super::helpers::is_raku_identifier_start(c));
+    if named && is_rak_mode() { 2 } else { 0 }
 }
 
 /// Holds a compilation unit's mode while it parses and restores the enclosing
@@ -125,6 +146,19 @@ mod tests {
     fn other_modules_are_raku() {
         assert!(!unit_mode_with("lib/X", true, true));
         assert!(!unit_mode_with("t/foo.t", true, true));
+    }
+
+    #[test]
+    fn the_arrow_is_a_method_dot_only_in_rak_mode() {
+        let _rak = UnitModeGuard::enter(true);
+        assert_eq!(method_dot_len(".elems"), 1);
+        assert_eq!(method_dot_len("..5"), 0);
+        assert_eq!(method_dot_len("->elems"), 2);
+        assert_eq!(method_dot_len("->$m"), 2);
+        assert_eq!(method_dot_len("-> $x { }"), 0);
+        let _raku = UnitModeGuard::enter(false);
+        assert_eq!(method_dot_len("->elems"), 0);
+        assert_eq!(method_dot_len(".elems"), 1);
     }
 
     #[test]

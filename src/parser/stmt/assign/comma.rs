@@ -23,9 +23,14 @@ pub(in crate::parser) fn parse_comma_or_expr(input: &str) -> PResult<'_, Expr> {
 fn parse_comma_or_expr_impl(input: &str, item_context: bool) -> PResult<'_, Expr> {
     let (rest, first) = expression(input)?;
     let (r, _) = ws(rest)?;
-    if r.starts_with(',') && !r.starts_with(",,") {
-        let (r, _) = parse_char(r, ',')?;
-        let (r, _) = ws(r)?;
+    // mrak: a juxtaposed naked word separates items like a comma.
+    let juxt = crate::parser::rak::juxtaposed(rest, r);
+    if juxt || (r.starts_with(',') && !r.starts_with(",,")) {
+        let r = if juxt {
+            r
+        } else {
+            ws(parse_char(r, ',')?.0)?.0
+        };
         if comma_list_ends_here(r) {
             // Single element with a trailing comma. In list context this is a
             // 1-element list (`@a = 1..5,` keeps the Range unflattened); in item
@@ -43,12 +48,16 @@ fn parse_comma_or_expr_impl(input: &str, item_context: bool) -> PResult<'_, Expr
         items.push(second);
         loop {
             let (r2, _) = ws(r)?;
-            if !r2.starts_with(',') {
+            let juxt = crate::parser::rak::juxtaposed(r, r2); // mrak
+            if !juxt && !r2.starts_with(',') {
                 let items = normalize_comma_list_items(items);
                 return Ok((r2, finalize_list(items)));
             }
-            let (r2, _) = parse_char(r2, ',')?;
-            let (r2, _) = ws(r2)?;
+            let r2 = if juxt {
+                r2
+            } else {
+                ws(parse_char(r2, ',')?.0)?.0
+            };
             if comma_list_ends_here(r2) {
                 let items = normalize_comma_list_items(items);
                 return Ok((r2, finalize_list(items)));
@@ -84,9 +93,14 @@ pub(in crate::parser) fn parse_comma_or_expr_item_no_word_logical(
 fn parse_comma_or_expr_no_wl_impl(input: &str, item_context: bool) -> PResult<'_, Expr> {
     let (rest, first) = expression_no_word_logical(input)?;
     let (r, _) = ws(rest)?;
-    if r.starts_with(',') && !r.starts_with(",,") {
-        let (r, _) = parse_char(r, ',')?;
-        let (r, _) = ws(r)?;
+    // mrak: a juxtaposed naked word separates items like a comma.
+    let juxt = crate::parser::rak::juxtaposed(rest, r);
+    if juxt || (r.starts_with(',') && !r.starts_with(",,")) {
+        let r = if juxt {
+            r
+        } else {
+            ws(parse_char(r, ',')?.0)?.0
+        };
         if comma_list_ends_here(r) {
             if item_context {
                 return Ok((r, first));
@@ -102,12 +116,16 @@ fn parse_comma_or_expr_no_wl_impl(input: &str, item_context: bool) -> PResult<'_
         items.push(second);
         loop {
             let (r2, _) = ws(r)?;
-            if !r2.starts_with(',') {
+            let juxt = crate::parser::rak::juxtaposed(r, r2); // mrak
+            if !juxt && !r2.starts_with(',') {
                 let items = normalize_comma_list_items(items);
                 return Ok((r2, finalize_list(items)));
             }
-            let (r2, _) = parse_char(r2, ',')?;
-            let (r2, _) = ws(r2)?;
+            let r2 = if juxt {
+                r2
+            } else {
+                ws(parse_char(r2, ',')?.0)?.0
+            };
             if comma_list_ends_here(r2) {
                 let items = normalize_comma_list_items(items);
                 return Ok((r2, finalize_list(items)));

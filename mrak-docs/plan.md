@@ -16,8 +16,11 @@ This file holds only future work; a task leaves it when it is done.
 
 In this order, each step reusing the one before:
 
-1. Naked strings and spacing as syntax: `f foo bar` passes two arguments. Each
-   feature asks `parser::rak::is_rak_mode()` and ships with a gating test.
+Each feature asks `parser::rak::is_rak_mode()` and ships with a gating test.
+
+1. The rest of naked strings: escapes, interpolation, globbing, `tr` quoting, and
+   checking `->$var` / `->&f`. Spacing around redirection waits for layer 2.
+   (Naked words, their juxtaposition and the `->` method arrow are done.)
 2. Dotty subscripts.
 3. The `~` and `#` sigils: mutsu's comment scanner, the parser, the lowering and
    native values.

@@ -348,6 +348,13 @@ fn paren_expr_inner(input: &str) -> PResult<'_, Expr> {
             let rest = close_after_modified_statement(rest)?;
             return Ok((rest, modified_expr));
         }
+        // mrak: a juxtaposed naked word is one more item.
+        if !saw_semicolon && crate::parser::rak::juxtaposed(input_rest, input) {
+            let (input, next) = expression_no_sequence(input)?;
+            items.push(next);
+            input_rest = input;
+            continue;
+        }
         let sep = if input.starts_with(',') {
             ','
         } else if input.starts_with(';') && !input.starts_with(";;") {

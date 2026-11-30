@@ -509,6 +509,10 @@ fn parse_require_expr<'a>(input: &'a str, rest: &'a str) -> PResult<'a, Expr> {
 }
 
 pub(crate) fn identifier_or_call(input: &str) -> PResult<'_, Expr> {
+    // mrak: an unknown word is a naked string in rak mode.
+    if let Some(naked) = crate::parser::rak::naked_string_term(input) {
+        return Ok(naked);
+    }
     // `parse_raku_ident` deliberately diagnoses a trailing `::` without an
     // identifier.  Recognize the one legal parenthesized continuation first:
     // a bare package-qualified symbolic dereference (`MY::("$x")`).

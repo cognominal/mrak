@@ -1062,7 +1062,11 @@ fn postfix_expr_loop_from<'a>(
         // into this error. `term_ends_with_ws` is the consumed span's own answer
         // to "did I end on whitespace", the same restoration
         // `brace_is_postcircumfix` relies on.
-        if rest.starts_with("->") && !term_ends_with_ws {
+        // mrak: unless it is rak's method arrow.
+        if rest.starts_with("->")
+            && !term_ends_with_ws
+            && crate::parser::rak::method_dot_len(rest) == 0
+        {
             return Err(PError::obsolete(
                 "-> as postfix",
                 "either . to call a method, or whitespace to delimit a pointy block",
@@ -1132,12 +1136,14 @@ fn postfix_expr_loop_from<'a>(
         // Also handles modifiers: .?method, .!method
         // Also handles: .^method (meta-method)
         // Also handles call-on: .(args)
-        if rest.starts_with('.') && !rest.starts_with("..") {
+        // mrak: `->` is rak's method-call dot (`@args->elems`).
+        let dot_len = crate::parser::rak::method_dot_len(rest);
+        if dot_len > 0 {
             // Whitespace immediately after dot has special rules:
             // - If the target is a numeric literal, `<digit>. <non-digit>` is
             //   a decimal-point error: "Decimal point must be followed by digit".
             // - Otherwise `. ++` / `. --` is the obsolete Perl 5 postfix form.
-            let after_dot_raw = &rest[1..];
+            let after_dot_raw = &rest[dot_len..];
             let dot_target_is_numeric_literal = matches!(
                 expr,
                 Expr::Literal(ref lit) if matches!(
@@ -1222,7 +1228,7 @@ fn postfix_expr_loop_from<'a>(
                 }
             }
             expr = auto_invoke_bareword_method_target(expr);
-            let r = &rest[1..];
+            let r = &rest[dot_len..];
             // Consume unspace after dot: `.\ method` or `.\ (args)`
             let r = consume_unspace(r);
             // `.=` mutating method call in expression context. A bareword that

@@ -30,6 +30,9 @@ def main() -> int:
     rel = os.path.relpath(os.path.abspath(path), root)
     if not rel.startswith("t" + os.sep):
         return 0
+    # mrak: t/rak/ and t/mrak/ follow no upstream rule (ADR mrak-0002).
+    if rel.split(os.sep)[1] in ("rak", "mrak"):
+        return 0
     result = subprocess.run(
         [sys.executable, os.path.join(root, "scripts", "migrate-t-layout.py"), "--where", rel],
         cwd=root,

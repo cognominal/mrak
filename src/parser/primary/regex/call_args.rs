@@ -294,6 +294,13 @@ fn parse_arg_list(input: &str, call: bool, try_sequence: bool) -> PResult<'_, Ve
             rest = r2;
             continue;
         }
+        // mrak: a juxtaposed naked word is one more argument.
+        if crate::parser::rak::juxtaposed(rest, r) {
+            let (r, arg) = parse_call_arg_expr(r, call)?;
+            current_group.push(arg);
+            rest = r;
+            continue;
+        }
         if !r.starts_with(',') {
             if has_semicolon {
                 groups.push(std::mem::take(&mut current_group));

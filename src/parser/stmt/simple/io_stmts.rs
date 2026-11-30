@@ -174,6 +174,13 @@ pub(crate) fn parse_expr_list(input: &str) -> PResult<'_, Vec<Expr>> {
             rest = r2;
             continue;
         }
+        // mrak: a juxtaposed naked word is one more item.
+        if crate::parser::rak::juxtaposed(rest, r) {
+            let (r, next) = crate::parser::expr::listop_arg_expr_list_infix(r)?;
+            items.push(next);
+            rest = r;
+            continue;
+        }
         if !r.starts_with(',') {
             let gap = &rest[..rest.len() - r.len()];
             let is_legitimate_continuation = gap.contains('\n')
