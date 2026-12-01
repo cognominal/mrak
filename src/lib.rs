@@ -58,6 +58,16 @@ mod parser;
 /// mrak: what the `mrak` binary needs from the library (ADR mrak-0003).
 pub mod mrak {
     pub use crate::parser::rak::{force_rak_mode, is_rak_mode};
+
+    /// The wasm build's `mrak` switch (site-mrak): every main program this
+    /// instance runs, `Repl` lines and blocks included, is rak. A page keeps a
+    /// second, unswitched instance to show the same text as Raku.
+    // Cost: O(1).
+    #[cfg(feature = "wasm")]
+    #[wasm_bindgen::prelude::wasm_bindgen(js_name = forceRakMode)]
+    pub fn force_rak_mode_wasm() {
+        force_rak_mode();
+    }
 }
 mod placeholder_order;
 pub(crate) mod precomp;
