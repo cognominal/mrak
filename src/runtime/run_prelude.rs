@@ -36,6 +36,8 @@ impl Interpreter {
         Self::inject_doc_markup_prelude(code, stmts);
         Self::inject_operator_properties_prelude(code, stmts);
         Self::inject_container_descriptor_prelude(code, stmts);
+        // mrak: rak's runtime, ahead of everything (ADR mrak-0004).
+        Self::inject_rak_setting(code, stmts);
     }
 
     /// Prepend builtin prelude role definitions to `stmts` when the source

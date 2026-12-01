@@ -272,6 +272,7 @@ pub(crate) fn unit_sub_source(name: &str) -> Option<String> {
 
 /// Reset all scopes (called at parse start).
 pub(crate) fn reset_user_subs() {
+    crate::parser::rak::reset_alias_scopes();
     SCOPES.with(|s| {
         *s.borrow_mut() = vec![LexicalScope::default()];
     });

@@ -49,6 +49,7 @@ pub(super) struct LexicalScopeSnapshot {
     class_names_current_scope: std::collections::HashSet<String>,
     lexical_class_names_current_scope: std::collections::HashSet<String>,
     qualified_class_names_current_scope: std::collections::HashSet<String>,
+    lexical_class_pending_stubs: std::collections::HashMap<String, String>,
     accessed_dynamic_vars: std::collections::HashSet<String>,
     hoisted_dynamic_decls: std::collections::HashSet<String>,
     /// True when this push left `accessed_dynamic_vars` untouched (a
@@ -115,6 +116,11 @@ impl Compiler {
             qualified_class_names_current_scope: std::mem::take(
                 &mut self.qualified_class_names_current_scope,
             ),
+            lexical_class_pending_stubs: if dynamic_reads_transparent {
+                std::collections::HashMap::new()
+            } else {
+                self.lexical_class_pending_stubs.clone()
+            },
             // The entered block starts with no dynamic-var reads recorded of
             // its own: X::Dynamic::Postdeclaration must only fire for a `my
             // $*x` that follows an earlier read of `$*x` in the SAME block —
@@ -177,6 +183,7 @@ impl Compiler {
         if !saved.accessed_dynamic_vars_transparent {
             self.accessed_dynamic_vars = saved.accessed_dynamic_vars;
             self.hoisted_dynamic_decls = saved.hoisted_dynamic_decls;
+            self.lexical_class_pending_stubs = saved.lexical_class_pending_stubs;
         }
     }
 

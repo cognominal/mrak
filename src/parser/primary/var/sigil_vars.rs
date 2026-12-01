@@ -201,6 +201,9 @@ pub(super) fn empty_package_var_error(sigil: char, input: &str) -> Option<PError
 }
 
 pub(crate) fn array_var(input: &str) -> PResult<'_, Expr> {
+    if let Some((rest, expr)) = crate::parser::rak::status_var(input) {
+        return Ok((rest, expr));
+    }
     let (input, _) = parse_char(input, '@')?;
     // Detect Perl 5 special array variables (@-, @+) and throw X::Syntax::Perl5Var.
     if let Some(err) = detect_perl5_sigil_var('@', input) {

@@ -53,9 +53,10 @@ use idents::{ident, lexical_var_name, qualified_ident, starts_unit_class_role_gr
 pub(super) use idents::{keyword, parse_raku_ident};
 
 // Re-export the block/statement-list parsers moved to `stmtlist`.
+pub(crate) use stmtlist::block;
 pub(in crate::parser) use stmtlist::package_body_block;
-use stmtlist::{block, method_block, package_body_block_with_captures, routine_block};
 pub(super) use stmtlist::{block_inner, stmt_list_partial};
+use stmtlist::{method_block, package_body_block_with_captures, routine_block};
 pub(in crate::parser) use stmtlist::{next_line_opens_with_plain_term, partial_parse_skips};
 pub(in crate::parser) use stmtlist::{stmt_list_pub, stmt_list_with_lines_pub};
 
@@ -290,6 +291,16 @@ fn statement(input: &str) -> PResult<'_, Stmt> {
     // ... and after a `multi`/`proto`/`only` keyword, as rakudo's
     // `multi-declarator` parses `<declarator>` (#16888).
     if let Some(result) = simple::multi_declarator_hook(input) {
+        STMT_MEMO.store(input, &result);
+        return result;
+    }
+    // mrak: rak's aliases and shell commands (`alias ...`, `cmd args`).
+    if let Some(result) = crate::parser::rak::command_statement(input) {
+        STMT_MEMO.store(input, &result);
+        return result;
+    }
+    // mrak: rak's statement-leading `<target` (load into $_ or input redirection).
+    if let Some(result) = crate::parser::rak::redirection_statement_start(input) {
         STMT_MEMO.store(input, &result);
         return result;
     }

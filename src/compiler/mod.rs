@@ -1989,6 +1989,15 @@ pub(crate) struct Compiler {
     /// qualified. This allows a bare lexical declaration inside a package to
     /// shadow an earlier outer `class Pkg::Name`, the shape Rakudo permits.
     qualified_class_names_current_scope: std::collections::HashSet<String>,
+    /// Open-scope pending `my class C { ... }` stubs mapped from their
+    /// qualified source name to the mangled storage name (`C\0<stub_decl_id>`)
+    /// that runtime registration (`exec_register_class_op`) assigns.
+    lexical_class_pending_stubs: std::collections::HashMap<String, String>,
+    /// Storage names resolved for `ClassDecl` sites that completed an earlier
+    /// `my class` stub, keyed by the completing declaration's `decl_id`.
+    /// Consulted by `declared_class_storage_name` so both method precompilation
+    /// and a split `Stmt::PackageRuntimeBody` target the stub's storage name.
+    class_decl_storage_names: std::collections::HashMap<u64, String>,
     /// Names of constants declared in an *enclosing* compiler (i.e. visible at a
     /// nested closure's definition point). Propagated into child closure
     /// compilers (which otherwise start with empty constant state). Used ONLY to
@@ -2435,6 +2444,8 @@ impl Compiler {
             class_names_current_scope: std::collections::HashSet::new(),
             lexical_class_names_current_scope: std::collections::HashSet::new(),
             qualified_class_names_current_scope: std::collections::HashSet::new(),
+            lexical_class_pending_stubs: std::collections::HashMap::new(),
+            class_decl_storage_names: std::collections::HashMap::new(),
             outer_constant_names: std::collections::HashSet::new(),
             enclosing_term_constants: std::collections::HashSet::new(),
             sigilless_locals: std::collections::HashSet::new(),

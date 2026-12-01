@@ -124,12 +124,27 @@ impl Interpreter {
                 .named_fast(idx)
                 .and_then(|plan| plan.fill.clone())
             {
-                Some(default) => default,
+                Some(default) => {
+                    if pd.binds_caller_container()
+                        && !(default.is_container_ref() || default.is_proxy_value())
+                    {
+                        outcome = NamedParamBind::RawReadonly;
+                    }
+                    default
+                }
                 None if pd.default.is_some() && method_def.default_prologue(idx) => {
                     outcome = NamedParamBind::DeferredDefault;
                     Self::missing_optional_param_value(pd)
                 }
-                None => Self::missing_optional_param_value(pd),
+                None => {
+                    let missing = Self::missing_optional_param_value(pd);
+                    if pd.binds_caller_container()
+                        && !(missing.is_container_ref() || missing.is_proxy_value())
+                    {
+                        outcome = NamedParamBind::RawReadonly;
+                    }
+                    missing
+                }
             },
         };
         // `:$!x` binds by assignment: an explicit Nil stores the attribute's

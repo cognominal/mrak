@@ -102,6 +102,10 @@ fn paren_expr_inner(input: &str) -> PResult<'_, Expr> {
         // Empty parens = empty list
         return Ok((input, Expr::ArrayLiteral(Vec::new())));
     }
+    // mrak: parenthesized rak command / alias captures stdout or returns lines.
+    if let Some(result) = crate::parser::rak::command_in_parens(input) {
+        return result;
+    }
     // Try class declaration in parens: (class A { })
     if (input.starts_with("class ") || input.starts_with("class\t") || input.starts_with("class\n"))
         && let Ok((r, class_stmt)) = crate::parser::stmt::class::class_decl(input)

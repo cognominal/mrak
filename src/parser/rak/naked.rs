@@ -51,7 +51,7 @@ pub(super) fn identifier_len(input: &str) -> Option<usize> {
 /// declared or imported so far, a routine or symbol of the setting, or a word
 /// of the grammar. rak asks `is-identifier-known` without `:exact`.
 // Cost: O(s + log n), s = depth of the parse scope stack, n = setting names.
-fn is_known(name: &str) -> bool {
+pub(super) fn is_known(name: &str) -> bool {
     use crate::parser::stmt::simple as decl;
     core_names::contains(name)
         || crate::builtin_functions::is_builtin_function(name)

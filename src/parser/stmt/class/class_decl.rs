@@ -631,6 +631,13 @@ pub(crate) fn class_decl_body_opt(
                 let (r2, _) = ws(r2)?;
                 r = r2;
                 continue;
+            } else if parent == "implementation-detail" {
+                // rakudo's `trait_mod:<is>(Mu:U, :implementation-detail!)`
+                // only hides the type from listings; nothing to register.
+                note_is(&mut written, &parent, None);
+                let (r2, _) = ws(r2)?;
+                r = r2;
+                continue;
             } else if parent == "DEPRECATED" {
                 // `is DEPRECATED` on a class — skip optional parenthesized arg
                 let r2 = skip_balanced_parens(r2);

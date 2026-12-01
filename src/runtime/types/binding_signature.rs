@@ -3152,6 +3152,14 @@ impl Interpreter {
                     // variable. A named variable with a destructuring
                     // sub-signature binds the outer parameter too.
                     let is_rename = pd.named_alias;
+                    if !pd.name.is_empty()
+                        && !is_rename
+                        && !pd.name.starts_with(['@', '%', '&'])
+                        && pd.traits.iter().any(|t| t == "raw")
+                        && !(value.is_container_ref() || value.is_proxy_value())
+                    {
+                        raw_nonlvalue_params.push(pd.name.clone());
+                    }
                     if let Some(captured_name) = pd.captured_type_name() {
                         self.bind_type_capture(captured_name, &value);
                         if !pd.name.is_empty() && !is_rename {
@@ -3215,6 +3223,11 @@ impl Interpreter {
                     // A named alias binds only its leaf variable (below); skip
                     // binding the parameter's own name in that form.
                     if !pd.named_alias {
+                        if !pd.name.starts_with(['@', '%', '&'])
+                            && pd.traits.iter().any(|t| t == "raw")
+                        {
+                            raw_nonlvalue_params.push(pd.name.clone());
+                        }
                         self.bind_pd_value_sym(pd, binding_name, pd_name_sym(), value.clone());
                         self.bind_param_type_constraint_sym(
                             binding_name,
@@ -4394,6 +4407,12 @@ impl Interpreter {
                         // supplied argument: `sub f($a = [])` binds `$[]`, a
                         // single subscript key rather than a slice.
                         let value = Self::itemize_plain_scalar_param(pd, value);
+                        if !pd.name.starts_with(['@', '%', '&'])
+                            && pd.traits.iter().any(|t| t == "raw")
+                            && !(value.is_container_ref() || value.is_proxy_value())
+                        {
+                            raw_nonlvalue_params.push(pd.name.clone());
+                        }
                         self.bind_pd_value_sym(pd, binding_name, pd_name_sym(), value);
                         self.bind_param_type_constraint_sym(
                             binding_name,
@@ -4466,6 +4485,11 @@ impl Interpreter {
                         true,
                     )?;
                     if !pd.name.is_empty() {
+                        if !pd.name.starts_with(['@', '%', '&'])
+                            && pd.traits.iter().any(|t| t == "raw")
+                        {
+                            raw_nonlvalue_params.push(pd.name.clone());
+                        }
                         self.bind_pd_value_sym(pd, binding_name, pd_name_sym(), value);
                         self.bind_param_type_constraint_sym(
                             binding_name,

@@ -44,6 +44,7 @@ pub(crate) fn is_test_assertion_callable(name: &str) -> bool {
 
 /// Push a new lexical scope (called when entering a `{ }` block).
 pub(crate) fn push_scope() {
+    crate::parser::rak::push_alias_scope();
     SCOPES.with(|s| {
         let nested = s
             .borrow()
@@ -204,6 +205,7 @@ pub(crate) fn self_available() -> bool {
 
 /// Pop the current lexical scope (called when leaving a `{ }` block).
 pub(crate) fn pop_scope() {
+    crate::parser::rak::pop_alias_scope();
     SCOPES.with(|s| {
         let mut scopes = s.borrow_mut();
         if scopes.len() > 1

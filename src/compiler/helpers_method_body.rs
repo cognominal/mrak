@@ -599,9 +599,10 @@ impl Compiler {
         // lookup used the REAL (mangled) `current_package()` at call time,
         // "Klass\u{0}<id>::$x" — two different strings
         // (`roast/S03-binding/attributes.t`, `roast/S12-attributes/class.t`).
-        // This does not replicate the stub+full-definition continuation
-        // special case (`lexical_class_pending_stub`) — a stub body has no
-        // methods/our-decls of its own to qualify, so that gap is moot here.
+        // Stub+full-definition continuation (`lexical_class_pending_stub`) is
+        // mirrored by `note_class_decl_storage_name` -> `class_decl_storage_names`,
+        // so both method bodies and a split `Stmt::PackageRuntimeBody` resolve
+        // the stub's mangled storage name.
         self.declared_class_storage_name(
             resolved_name,
             resolved_name.starts_with(&format!("{base_package}::")),

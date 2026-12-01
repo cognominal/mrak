@@ -212,6 +212,10 @@ impl Interpreter {
                 value
             };
             let value = Self::itemize_plain_scalar_param(pd, value);
+            if pd.binds_caller_container() && !(value.is_container_ref() || value.is_proxy_value())
+            {
+                self.mark_readonly_sym_with(d.sym, crate::ast::ReadonlyKind::Immutable);
+            }
             let plan = method_def.frame_plan(owner_sym, cc);
             for (slot, init) in plan.locals.iter().enumerate() {
                 if matches!(init, LocalInit::Param(idx) if *idx as usize == d.param_idx) {

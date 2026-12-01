@@ -16,6 +16,28 @@ impl Interpreter {
             .or_else(|| crate::builtins::method_table::carried_state_owners_of(target))
             .or_else(|| self.encoding_owners_of(target))
             .or_else(|| self.opaque_iteration_buffer_owners_of(target))
+            .or_else(|| self.opaque_mro_owners_of(target))
+    }
+
+    /// The owners of the nearest opaque ancestor class of `target`'s class, so
+    /// a user subclass of an opaque class (such as `class MyProc is Proc`)
+    /// dispatches inherited methods against the receiver's live `InstanceAttrs`
+    /// cell instead of falling through to the cloned-snapshot native shim.
+    // Cost: O(d), d = MRO depth.
+    pub(crate) fn opaque_mro_owners_of(&mut self, target: &Value) -> Option<&'static [&'static str]> {
+        let ValueView::Instance { class_name, .. } = target.view() else {
+            return None;
+        };
+        let cls = class_name.resolve();
+        let mro = self.class_mro(&cls);
+        for parent in mro.iter().skip(1) {
+            if let Some(owners) =
+                parent.with_str(crate::builtins::method_table::opaque_class_owners)
+            {
+                return Some(owners);
+            }
+        }
+        None
     }
 
     /// An instance of a P6opaque `is IterationBuffer` subclass carries no

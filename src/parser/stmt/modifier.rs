@@ -186,6 +186,11 @@ fn second_modifier_allowed(first: &str, next: &str) -> bool {
 /// statement and its modifiers are one [`Modified`] node (ADR-10723 Stage 2),
 /// lowered by `rakuast::modifier_lower`.
 pub(crate) fn parse_statement_modifier(input: &str, stmt: Stmt) -> PResult<'_, Stmt> {
+    // mrak: rak's `<target` load and `>target` redirection end the statement.
+    let stmt = match crate::parser::rak::redirection_statement_end(input, stmt)? {
+        Ok(done) => return Ok(done),
+        Err(stmt) => stmt,
+    };
     let (rest, stmt) = parse_statement_modifier_inner(input, stmt)?;
     // A signature declaration no modifier took stays as written until here.
     let stmt = super::decl::destructure::settle(stmt).map_err(PError::from_typed)?;

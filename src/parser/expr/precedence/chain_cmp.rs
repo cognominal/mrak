@@ -131,9 +131,17 @@ pub(in crate::parser::expr) fn parse_comparison_op(r: &str) -> Option<(Compariso
         Some((ComparisonOp::NumLe, 2))
     } else if r.starts_with(">=") {
         Some((ComparisonOp::NumGe, 2))
-    } else if r.starts_with('<') && !r.starts_with("<<") && !r.starts_with("<=") {
+    } else if r.starts_with('<')
+        && !r.starts_with("<<")
+        && !r.starts_with("<=")
+        && rak_spaced_infix(&r[1..])
+    {
         Some((ComparisonOp::NumLt, 1))
-    } else if r.starts_with('>') && !r.starts_with(">>") && !r.starts_with(">=") {
+    } else if r.starts_with('>')
+        && !r.starts_with(">>")
+        && !r.starts_with(">=")
+        && rak_spaced_infix(&r[1..])
+    {
         Some((ComparisonOp::NumGt, 1))
     } else if r.starts_with("eq") && !is_ident_char(r.as_bytes().get(2).copied()) {
         Some((ComparisonOp::StrEq, 2))
@@ -357,4 +365,12 @@ pub(in crate::parser::expr) fn reject_chaining_adverb(rest: &str, op: &str) -> R
     let mut err = crate::parser::primary::container::adverb_not_allowed_error(&name);
     err.remaining_len = Some(after.len());
     Err(err)
+}
+
+/// mrak: in rak mode the comparisons `<` and `>` need a space, or the end of the
+/// input, after them (rak's `infix:sym«<»`), so `>file` and `<file` are a
+/// redirection and a load.
+// Cost: O(1).
+fn rak_spaced_infix(after: &str) -> bool {
+    !crate::parser::rak::is_rak_mode() || after.is_empty() || after.starts_with(' ')
 }

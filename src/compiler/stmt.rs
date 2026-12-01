@@ -5361,6 +5361,7 @@ impl Compiler {
                 }
                 self.record_scope_type_decl(stmt);
                 let stmt = self.qualify_decl_name(stmt);
+                self.note_class_decl_storage_name(&stmt);
                 let idx = self.add_class_decl_plan(&stmt, Default::default());
                 self.code.emit(OpCode::RegisterDecl(idx));
                 // #10999: bound this frame's env-sync set by what the class

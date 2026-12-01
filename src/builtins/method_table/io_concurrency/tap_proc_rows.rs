@@ -153,15 +153,21 @@ fn command(target: &Value, _: &[Value]) -> Answer {
 }
 
 /// The exit code, -1 when the child has not run.
-// Cost: O(a), a = attributes.
+// Cost: O(o + a), o = output collected when a live child is reaped, a = attributes.
 fn exit_code(attrs: &AttrMap) -> i64 {
+    if let Some(live) = Interpreter::proc_live_stream(attrs, ProcStream::Exitcode) {
+        return match live.view() {
+            ValueView::Int(c) => c,
+            _ => -1,
+        };
+    }
     match attrs.get("exitcode").map(Value::view) {
         Some(ValueView::Int(c)) => c,
         _ => -1,
     }
 }
 
-// Cost: O(a), a = attributes.
+// Cost: O(o + a), o = output collected when a live child is reaped, a = attributes.
 fn numeric(target: &Value, _: &[Value]) -> Answer {
     Some(Ok(Value::int(exit_code(&attrs(target)?))))
 }
@@ -169,14 +175,17 @@ fn numeric(target: &Value, _: &[Value]) -> Answer {
 /// `Proc.Bool`: whether the child succeeded. A signal-killed child reports
 /// `exitcode = 0`, so the signal has to be consulted too (rakudo:
 /// `$!exitcode == 0 && $!signal == 0`).
-// Cost: O(a), a = attributes.
+// Cost: O(o + a), o = output collected when a live child is reaped, a = attributes.
 fn truth(target: &Value, _: &[Value]) -> Answer {
     let attrs = attrs(target)?;
-    let signal = match attrs.get("signal").map(Value::view) {
+    let code = exit_code(&attrs);
+    let signal_val = Interpreter::proc_live_stream(&attrs, ProcStream::Signal)
+        .or_else(|| attrs.get("signal").cloned());
+    let signal = match signal_val.as_ref().map(Value::view) {
         Some(ValueView::Int(s)) => s,
         _ => 0,
     };
-    Some(Ok(Value::truth(exit_code(&attrs) == 0 && signal == 0)))
+    Some(Ok(Value::truth(code == 0 && signal == 0)))
 }
 
 // Cost: the child's run, plus O(a), a = attributes updated.
@@ -191,6 +200,11 @@ fn respawn(
         return None;
     };
     let mut all = args.to_vec();
+    if let Some(opts) = attributes.as_map().get("spawn-opts")
+        && let ValueView::Array(items, ..) = opts.view()
+    {
+        all.extend(items.iter().cloned());
+    }
     all.extend(named.pairs().iter().cloned());
     Some(interp.proc_respawn(&all, shell).map(|(result, updates)| {
         attributes.write_keys(updates);

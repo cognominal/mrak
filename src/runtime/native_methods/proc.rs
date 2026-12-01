@@ -102,22 +102,35 @@ impl Interpreter {
             _ => default,
         };
         let (new_pid, exitcode, signal) = (int_of("pid", 0), int_of("exitcode", -1), int_of("signal", 0));
+        let is_live = matches!(
+            new_attrs.get("live").map(Value::view),
+            Some(ValueView::Bool(true))
+        );
         let mut updates = Vec::new();
         // A pid of 0 means the program could not be spawned at all; keep the
         // previous pid in that case (matches rakudo's `.spawn` semantics).
         let keys: &[&str] = if new_pid != 0 {
-            &["pid", "command", "out", "err", "exitcode", "signal"]
+            &[
+                "pid", "command", "in", "out", "err", "live", "bin", "os-error", "exitcode",
+                "signal",
+            ]
         } else {
-            &["exitcode", "signal"]
+            &["os-error", "exitcode", "signal"]
         };
         for &key in keys {
             if let Some(v) = new_attrs.get(key) {
                 updates.push((Symbol::intern(key), Some(v.clone())));
             }
         }
-        // `.spawn` answers whether the child succeeded; a signal-killed child
-        // reports `exitcode = 0`, so the signal decides there.
-        Ok((Value::truth(exitcode == 0 && signal == 0), updates))
+        // `.spawn` answers whether the child succeeded (or started, when live
+        // with `:in`); a signal-killed child reports `exitcode = 0`, so the
+        // signal decides there.
+        let ok = if is_live {
+            new_pid != 0
+        } else {
+            exitcode == 0 && signal == 0
+        };
+        Ok((Value::truth(ok), updates))
     }
 
     // --- Proc::Async immutable ---

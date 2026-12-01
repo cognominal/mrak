@@ -46,6 +46,7 @@ macro_rules! late {
 pub(super) static ROWS: &[MethodRow] = &[
     late!("Range", "new", range_new),
     late!("IO::ArgFiles", "new", argfiles_new),
+    late!("Proc", "new", proc_new),
     MethodRow {
         owner: "Failure",
         name: "handled",
@@ -112,6 +113,60 @@ fn range_new(_: &mut Interpreter, t: &Value, args: &[Value], named: Named<'_>) -
 // Cost: O(f), f = files named.
 fn argfiles_new(i: &mut Interpreter, t: &Value, args: &[Value], named: Named<'_>) -> Answer {
     is_type(t, "IO::ArgFiles").then(|| Ok(i.argfiles_new_late(&joined(args, named))))
+}
+
+// Cost: O(a + m), a = arguments passed to `Proc.new`, m = MRO length.
+fn proc_new(interp: &mut Interpreter, t: &Value, args: &[Value], named: Named<'_>) -> Answer {
+    let ValueView::Package(sym) = t.view() else {
+        return None;
+    };
+    let is_proc = sym == crate::sym!("Proc")
+        || sym.with_str(|name| {
+            interp
+                .class_mro(name)
+                .iter()
+                .any(|parent| *parent == crate::sym!("Proc"))
+        });
+    if !is_proc {
+        return None;
+    }
+    let mut spawn_opts = Vec::new();
+    let mut init_args = args.to_vec();
+    for pair in named.pairs() {
+        let is_spawn_opt = matches!(pair.view(), ValueView::Pair(k, _) if matches!(
+            k.as_str(),
+            "in" | "out"
+                | "err"
+                | "merge"
+                | "bin"
+                | "enc"
+                | "chomp"
+                | "nl-in"
+                | "nl-out"
+                | "cwd"
+                | "env"
+                | "out-buffer"
+                | "win-verbatim-args"
+        ));
+        if is_spawn_opt {
+            spawn_opts.push(pair.clone());
+        } else {
+            init_args.push(pair.clone());
+        }
+    }
+    let proc_val = match interp.dispatch_new(t.clone(), init_args) {
+        Ok(v) => v,
+        Err(e) => return Some(Err(e)),
+    };
+    if !spawn_opts.is_empty()
+        && let ValueView::Instance { attributes, .. } = proc_val.view()
+    {
+        attributes.write_keys(vec![(
+            crate::symbol::Symbol::intern("spawn-opts"),
+            Some(Value::array(spawn_opts)),
+        )]);
+    }
+    Some(Ok(proc_val))
 }
 
 // Cost: O(1).

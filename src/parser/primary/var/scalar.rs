@@ -175,6 +175,9 @@ pub(crate) fn parse_var_name_from_str(input: &str) -> (&str, String) {
 
 /// Parse a $variable reference.
 pub(crate) fn scalar_var(input: &str) -> PResult<'_, Expr> {
+    if let Some((rest, expr)) = crate::parser::rak::status_var(input) {
+        return Ok((rest, expr));
+    }
     let (input, _) = parse_char(input, '$')?;
     // Detect Perl 5 special variables and throw X::Syntax::Perl5Var errors.
     if let Some(err) = detect_perl5_scalar_var(input) {

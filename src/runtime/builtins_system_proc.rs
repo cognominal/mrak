@@ -300,6 +300,10 @@ impl Interpreter {
             opts.in_pipe_content = Some(content);
             return;
         }
+        if matches!(value.view(), ValueView::Str(s) if s.as_str() == "-") {
+            opts.capture_in = false;
+            return;
+        }
         opts.capture_in = value.truthy();
     }
 
@@ -328,6 +332,10 @@ impl Interpreter {
             opts.err_handle_id = Some(id as usize);
             return;
         }
+        if matches!(value.view(), ValueView::Str(s) if s.as_str() == "-") {
+            opts.capture_err = false;
+            return;
+        }
         opts.capture_err = value.truthy();
     }
 
@@ -354,6 +362,10 @@ impl Interpreter {
             && let Some(id) = attributes.as_map().get("handle").and_then(|v| v.as_int())
         {
             opts.out_handle_id = Some(id as usize);
+            return;
+        }
+        if matches!(value.view(), ValueView::Str(s) if s.as_str() == "-") {
+            opts.capture_out = false;
             return;
         }
         opts.capture_out = value.truthy();

@@ -1,5 +1,7 @@
 //! mrak: the run-time side of the rak mode gate (ADR mrak-0003).
 
+mod setting;
+
 use crate::runtime::Interpreter;
 use crate::symbol::Symbol;
 

@@ -18,14 +18,24 @@
 //! A nested parse that is no compilation unit (a regex code block) keeps the
 //! mode in force.
 
+mod command;
 mod core_names;
 mod dotty;
 mod naked;
+mod redirect;
 mod sigils;
+mod tlds;
 
 pub(crate) use crate::ast::rak_names::alias_attribute_name;
+pub(crate) use command::{
+    command_in_parens, command_statement, pop_alias_scope, push_alias_scope, reset_alias_scopes,
+    status_var,
+};
 pub(crate) use dotty::{bracket_arrow_error, dotty_subscript, topic_dotty};
 pub(crate) use naked::{juxtaposed, naked_string_term, tr_quote_follows};
+pub(crate) use redirect::{
+    statement_end as redirection_statement_end, statement_start as redirection_statement_start,
+};
 pub(crate) use sigils::{
     display_symbol, retyped_sigil_var_error, sigil_attribute, sigil_declaration, sigil_var_term,
     starts_sigil_attribute, starts_sigil_term, starts_sigil_var,
@@ -39,6 +49,22 @@ use std::sync::atomic::{AtomicBool, Ordering};
 thread_local! {
     /// Whether the compilation unit being parsed on this thread is rak.
     static RAK_MODE: Cell<bool> = const { Cell::new(false) };
+    /// Whether the rak parser emitted a call into rak's runtime (the setting)
+    /// since the last [`take_runtime_used`].
+    static RUNTIME_USED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Note that the unit being parsed calls into rak's runtime.
+// Cost: O(1).
+fn note_runtime_used() {
+    RUNTIME_USED.with(|u| u.set(true));
+}
+
+/// Whether a runtime call was emitted since the last call, which clears it:
+/// the unit about to run needs rak's setting (ADR mrak-0004).
+// Cost: O(1).
+pub(crate) fn take_runtime_used() -> bool {
+    RUNTIME_USED.with(|u| u.replace(false))
 }
 
 /// Set once by the `mrak` binary, before anything is parsed.
