@@ -12,6 +12,7 @@ mod module_check_restart;
 mod our_writeback_tests;
 mod package_keyed;
 mod published_outer_package;
+mod rak; // mrak
 mod readonly_set;
 mod rw_writeback_slots;
 mod supply_interval;

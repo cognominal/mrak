@@ -966,6 +966,10 @@ fn primary_term<'a>(input: &'a str, fresh: &mut bool) -> PResult<'a, Expr> {
             };
         }
 
+        // mrak: a leading dotty subscript on `$_` (`.a`, `.1`, `->elems`).
+        if let Some(result) = crate::parser::rak::topic_dotty(input) {
+            return result;
+        }
         try_primary!(numish_slang(input, number::dot_decimal(input)));
         try_primary!(hexfloat::hex_float(input));
         try_primary!(numish_slang(input, number::decimal(input)));

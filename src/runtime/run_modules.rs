@@ -11,10 +11,10 @@ impl Interpreter {
         module: &str,
     ) -> Option<(std::path::PathBuf, Option<String>)> {
         let base_name = module.replace("::", "/");
-        let extensions = [".rakumod", ".pm6", ".pm"];
+        let extensions = crate::parser::rak::module_extensions(); // mrak
 
         let probe_dir = |base_path: &Path| -> Option<std::path::PathBuf> {
-            for ext in &extensions {
+            for ext in extensions {
                 let filename = format!("{}{}", base_name, ext);
                 for candidate in [
                     base_path.join(&filename),
@@ -68,7 +68,7 @@ impl Interpreter {
         // (BATTERIES.md §3/§6).
         for base in self.bundled_lib_paths().iter() {
             let base_path = Path::new(base.as_str());
-            for ext in &extensions {
+            for ext in extensions {
                 let filename = format!("{}{}", base_name, ext);
                 candidates.push(base_path.join(&filename));
             }

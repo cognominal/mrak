@@ -803,7 +803,7 @@ fn save_scan_to_disk(path: &str, source: &str, result: &ModuleScanResult) {
 /// matching the module name.
 fn find_module_file(module: &str) -> Option<String> {
     let base_name = module.replace("::", "/");
-    let extensions = [".rakumod", ".pm6", ".pm"];
+    let extensions = crate::parser::rak::module_extensions(); // mrak
     // First, search configured lib paths. Iterate path-major (and extension-minor
     // within one path), matching `Interpreter::resolve_module_path`: the parser
     // and the runtime must agree on which file a module is, or the parser can
@@ -822,7 +822,7 @@ fn find_module_file(module: &str) -> Option<String> {
                 continue;
             }
             let base_path = std::path::Path::new(base);
-            for ext in &extensions {
+            for ext in extensions {
                 let filename = format!("{}{}", base_name, ext);
                 let candidate = base_path.join(&filename);
                 if candidate.exists() {

@@ -1067,6 +1067,9 @@ fn postfix_expr_loop_from<'a>(
             && !term_ends_with_ws
             && crate::parser::rak::method_dot_len(rest) == 0
         {
+            if let Some(err) = crate::parser::rak::bracket_arrow_error(rest) {
+                return Err(err); // mrak
+            }
             return Err(PError::obsolete(
                 "-> as postfix",
                 "either . to call a method, or whitespace to delimit a pointy block",
@@ -1136,6 +1139,12 @@ fn postfix_expr_loop_from<'a>(
         // Also handles modifiers: .?method, .!method
         // Also handles: .^method (meta-method)
         // Also handles call-on: .(args)
+        // mrak: rak's dotty subscripts (`.1`, `.name`, `."k"`).
+        if let Some((r, index)) = crate::parser::rak::dotty_subscript(rest, false)? {
+            expr = index.apply(expr);
+            rest = r;
+            continue;
+        }
         // mrak: `->` is rak's method-call dot (`@args->elems`).
         let dot_len = crate::parser::rak::method_dot_len(rest);
         if dot_len > 0 {
@@ -1676,8 +1685,10 @@ fn postfix_expr_loop_from<'a>(
             // Quoted method names require parenthesized arguments.
             if let Some((r, qname)) = parse_quoted_method_name(r) {
                 if !r.starts_with('(') {
-                    return Err(PError::expected_at(
-                        "parenthesized arguments after quoted method name",
+                    return Err(PError::fatal_at(
+                        "Quoted method name requires parenthesized arguments. \
+                         If you meant to concatenate two strings, use '~'."
+                            .to_string(),
                         r,
                     ));
                 }

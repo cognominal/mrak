@@ -20,7 +20,7 @@ use super::core_names;
 /// The length of the Raku identifier `input` starts with: word characters,
 /// with an inner `-` or `'` followed by an identifier start, never `::`.
 // Cost: O(w), w = length of the identifier.
-fn identifier_len(input: &str) -> Option<usize> {
+pub(super) fn identifier_len(input: &str) -> Option<usize> {
     let mut chars = input.char_indices().peekable();
     let (_, first) = chars.next()?;
     if !is_raku_identifier_start(first) {

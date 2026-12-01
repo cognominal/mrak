@@ -21,11 +21,11 @@ Each feature asks `parser::rak::is_rak_mode()` and ships with a gating test.
 1. The rest of naked strings: escapes, interpolation, globbing, `tr` quoting, and
    checking `->$var` / `->&f`. Spacing around redirection waits for layer 2.
    (Naked words, their juxtaposition and the `->` method arrow are done.)
-2. Dotty subscripts.
-3. The `~` and `#` sigils: mutsu's comment scanner, the parser, the lowering and
-   native values.
-4. Indentation as syntax, then tree expressions.
-5. myaml.
+2. The `~` and `#` sigils: mutsu's comment scanner, the parser, the lowering and
+   native values, then the `.~k` / `.#i` dotty subscripts, which unblocks rak's
+   tests 004, 005, 008 and 013. (The other dotty subscripts are done.)
+3. Indentation as syntax, then tree expressions.
+4. myaml.
 
 Open issues are in `.scratch/`.
 

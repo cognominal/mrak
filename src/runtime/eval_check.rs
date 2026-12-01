@@ -178,7 +178,7 @@ fn collect_source_constant_names(bytes: &[char], out: &mut HashSet<String>) {
 fn module_source_in_dirs(module: &str, dirs: &[String]) -> Option<std::path::PathBuf> {
     let base = module.replace("::", "/");
     for dir in dirs {
-        for ext in [".rakumod", ".pm6", ".pm"] {
+        for ext in crate::parser::rak::module_extensions() { // mrak
             let name = format!("{}{}", base, ext);
             let root = std::path::Path::new(dir);
             for candidate in [root.join(&name), root.join("lib").join(&name)] {

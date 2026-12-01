@@ -596,6 +596,10 @@ impl Interpreter {
                 .evals
                 .enter(depth, unit_sym, package, line, file)
         };
+        // mrak: the EVAL's rak mode follows its caller's file (ADR mrak-0003).
+        let context_unit = context_arg.as_ref().and_then(Self::eval_context_unit);
+        let _rak_mode =
+            crate::parser::rak::UnitModeGuard::enter(self.rak_eval_mode(context_unit));
         let saved_unit = std::mem::replace(&mut self.current_unit, unit_sym);
         self.env
             .insert("?FILE".to_string(), Value::str(unit_name.clone()));

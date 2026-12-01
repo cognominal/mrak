@@ -19,3 +19,22 @@ program can load ecosystem modules unchanged.
 
 - Every rak feature has a gating test proving that the same text under plain `mutsu`
   (or in a `.raku` file) is still ordinary Raku.
+
+## Amendment (2026-12-01): rak's file and EVAL rules
+
+The first rule above was looser than rak's own (`comp-unit-prologue` in rak's
+`src/Rak/Actions.nqp`), which mrak now follows exactly:
+
+- a `.rak` or `.rakmod` file is rak; any other file is Raku, a `.t` test or an
+  extensionless script included, whatever `MRAK_MODE` says;
+- a program with no file (`-e`, STDIN, the REPL) is rak under the `mrak` binary
+  or `MRAK_MODE=1`;
+- an `EVAL` is rak when the file whose code calls it (or the unit its
+  `context =>` names) is a rak file, Raku when that file is a module (`.rakumod`,
+  `.pm6`, `.pm`, installed), and otherwise follows the `mrak` binary and
+  `MRAK_MODE`. So a `.t` file under `mrak` stays Raku and EVALs rak code, as rak's
+  tests expect.
+
+Under the `mrak` binary or `MRAK_MODE=1`, a module name is also looked up as a
+`.rakmod` file, right after `.rakumod`, as rak's `CompUnit::Repository::FileSystem`
+does under its frontend.

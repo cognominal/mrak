@@ -1,0 +1,47 @@
+# Dotty subscripts (plan layer 1, step 2): the forms of rak's 008 and 013
+# that need no `~` / `#` sigil, which wait for step 3. The gating side is
+# rak's own 009, 014 and 016, run through mutsu.
+use Test;
+
+plan 22;
+
+my %h = 'a b' => 1, toto => { x => [7, 8] }, k2 => 2;
+my $k = 'toto';
+
+is %h.'a b', 1, q[%h.'a b' is %h{'a b'}];
+is %h."a b", 1, q[%h."a b" is %h{"a b"}];
+is %h."$k".x.1, 8, q[%h."$k" interpolates];
+is %h."k{1 + 1}", 2, q[%h."k{...}" interpolates a block];
+nok %h.'$k'.defined, q[%h.'$k' does not interpolate];
+is %h.toto.'x'.0, 7, 'quoted subscripts stack with .name and .1';
+%h."new" = 5;
+is %h<new>, 5, q[%h."new" is assignable];
+%h.other = 6;
+is %h<other>, 6, '%h.name is assignable';
+is %h.elems(), 5, '.name() stays a method call';
+
+class F { method m($x) { "m$x" } }
+is F->new."m"(3), 'm3', q[."name"(args) stays a method call];
+is F->new.'m'(4), 'm4', q[.'name'(args) stays a method call];
+is "%h<k2>.", '2.', 'a dot ending an interpolated subscript is text';
+is "$k.x", 'toto.x', 'a dot after a variable in a string is text';
+
+given { a => 1, b => [5, 6] } {
+    is .a, 1, 'leading .name is $_<name>';
+    is .b.1, 6, 'leading .name chains with .1';
+    is ->elems, 2, 'leading ->name calls the method on $_';
+    is-deeply ->keys->sort, ('a', 'b'), 'leading ->name chains';
+    is ."a", 1, q[leading ."k" is $_{"k"}];
+}
+given [5, 6, 7] {
+    .0 = 9;
+    is-deeply $_, [9, 6, 7], 'leading .0 is assignable';
+}
+is 0.5, 1/2, '0.5 is still a number';
+
+my @seen;
+for 1, 2 ->Int $x { @seen.push: $x }
+is-deeply @seen, [1, 2], '->Type $param stays a pointy block';
+
+throws-like { EVAL 'my @a = 1, 2; @a->[0]' }, X::Obsolete,
+    message => /'postfix dereferencer'/, '->[ stays an obsolete dereferencer';
