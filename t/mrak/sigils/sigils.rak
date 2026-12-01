@@ -1,0 +1,48 @@
+# rak's `~` (native str) and `#` (native int) sigils, and the `.~k` / `.#i`
+# dotty subscripts (plan layer 1, step 3). rak's own 002, 003, 004 and 017
+# cover the rest; this file pins the forms they leave out: parameters, pointy
+# and `for` blocks, typed parameters and the leading dotty forms.
+use Test;
+
+plan 21;
+
+my #n;
+my ~s;
+is #n, 0, 'a #-sigiled variable starts at 0';
+is ~s, '', 'a ~-sigiled variable starts empty';
+#n = 4;
+#n += 3;
+~s = 'ab';
+is #n * 2, 14, '#n is a number';
+is ~s ~ 'c', 'abc', '~s is a string, and ~ stays the concatenation';
+is "#n and ~s!", '7 and ab!', 'both interpolate in a qq string';
+is '#n ~s', '#n ~s', 'neither interpolates in a q string';
+is "# ~ #-", '# ~ #-', 'a # or ~ that touches no identifier is text';
+is ~42, '42', '~ before a number stays the stringify prefix';
+
+sub twice(#x) { #x * 2 }
+sub greet(~who, ~how = 'hello') { "~how ~who" }
+is twice(21), 42, 'a #-sigiled parameter';
+is greet('you'), 'hello you', 'a ~-sigiled parameter, with a default';
+my &inc = -> #x { #x + 1 };
+is inc(1), 2, 'a #-sigiled pointy parameter';
+my ~all;
+for <a b c> -> ~w { ~all ~= ~w }
+is ~all, 'abc', 'a ~-sigiled for loop variable';
+
+throws-like 'sub f(Int #x) { }', Exception, 'a typed #-sigiled parameter is an error';
+throws-like 'for 1 -> Str ~x { }', Exception, 'a typed ~-sigiled loop variable is an error';
+throws-like 'my #x is Int', Exception, 'an `is Int` trait on #x is an error';
+
+my %h = toto => [1, 2, 3];
+my ~k = 'toto';
+my #i = 2;
+is %h.~k.#i, 3, '.~k is {~k} and .#i is [#i]';
+is %h.toto.#i, 3, '.#i chains after .name';
+%h.~k.#i = 30;
+is-deeply %h<toto>, [1, 2, 30], 'the sigil subscripts are assignable';
+given %h { is .~k.0, 1, 'a leading .~k applies to $_' }
+given [7, 8, 9] { is .#i, 9, 'a leading .#i applies to $_' }
+
+#----- a comment, since no identifier follows the #
+is #n, 7, 'a #---- line is still a comment';

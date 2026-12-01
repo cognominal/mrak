@@ -225,6 +225,17 @@ pub(super) fn my_decl_inner(input: &str, apply_modifier: bool) -> PResult<'_, St
         return parse_destructuring_decl(rest, is_state, is_our, type_constraint);
     }
 
+    // mrak: `my ~s` / `my #n` are `my str $s` / `my int $n`, under a rak name.
+    let rak_decl = match crate::parser::rak::sigil_declaration(rest, type_constraint.as_deref()) {
+        Some(decl) => {
+            let (r, name, native) = decl?;
+            type_constraint = Some(native.to_string());
+            Some((r, name))
+        }
+        None => None,
+    };
+    let rak_scalar = rak_decl.is_some();
+
     // Parse variable
     let sigil = rest.as_bytes().first().copied().unwrap_or(0);
     let is_array = sigil == b'@';
@@ -273,7 +284,9 @@ pub(super) fn my_decl_inner(input: &str, apply_modifier: bool) -> PResult<'_, St
         "my"
     };
     let declaration_name_input = rest;
-    let (rest, name) = if sigil == b'$' || is_array || is_hash || is_code {
+    let (rest, name) = if let Some(decl) = rak_decl {
+        decl
+    } else if sigil == b'$' || is_array || is_hash || is_code {
         // Reject illegal `$`-sigil variable names in a declaration. These are
         // valid to *read* (match captures, the `$?FILE` compile-time var) but
         // cannot be *declared*. The match (`<`) and numeric (digit) forms are
@@ -356,7 +369,7 @@ pub(super) fn my_decl_inner(input: &str, apply_modifier: bool) -> PResult<'_, St
     let written_colonpairs = crate::parser::written_name_colonpairs(
         &declaration_name_input[..declaration_name_input.len() - rest.len()],
     );
-    let term_decl_name = if sigil == b'$' {
+    let term_decl_name = if sigil == b'$' || rak_scalar {
         format!("${name}")
     } else {
         name.clone()
@@ -426,6 +439,15 @@ pub(super) fn my_decl_inner(input: &str, apply_modifier: bool) -> PResult<'_, St
         &mut hash_key_constraint,
     )?;
     state.anonymous = anonymous;
+    // mrak: an `is Type` trait cannot type a rak-sigiled variable.
+    if rak_scalar
+        && let Some((ty, _)) = state
+            .custom_traits
+            .iter()
+            .find(|(t, _)| t.starts_with(char::is_uppercase))
+    {
+        return Err(crate::parser::rak::retyped_sigil_var_error(&name, ty));
+    }
     if let Some(written) = written_colonpairs {
         state.marks.name_colonpairs = Some(written.into());
     }

@@ -168,6 +168,8 @@ pub(super) fn parse_optional_type_constraint(rest: &str) -> PResult<'_, Option<S
             || r2.starts_with('(')
             || keyword("constant", r2).is_some()
             || crate::parser::stmt::simple::slang_sigilless_name_len(r2).is_some()
+            || crate::parser::rak::starts_sigil_var(r2)
+        // mrak: `my int #n`, an error
         {
             Ok((r2, Some(tc)))
         } else {
@@ -221,6 +223,8 @@ fn parse_fallback_type_constraint(rest: &str) -> Option<(&str, Option<String>)> 
         || r2.starts_with('(')
         || keyword("constant", r2).is_some()
         || crate::parser::stmt::simple::slang_sigilless_name_len(r2).is_some()
+        || crate::parser::rak::starts_sigil_var(r2)
+    // mrak: `my int #n`, an error
     {
         Some((r2, Some(tc)))
     } else {

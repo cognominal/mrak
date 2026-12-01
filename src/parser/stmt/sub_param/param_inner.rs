@@ -748,6 +748,8 @@ fn parse_single_param_inner(input: &str) -> PResult<'_, ParamDef> {
             || r2.starts_with(':')
             || r2.starts_with('|')
             || r2.starts_with('\\')
+            || crate::parser::rak::starts_sigil_var(r2)
+        // mrak: `Int #x`, an error
         {
             type_constraint = Some(tc);
             rest = r2;
@@ -1362,6 +1364,13 @@ fn parse_single_param_inner(input: &str) -> PResult<'_, ParamDef> {
                 .unwrap_or(after_dot.len());
             let ident = &after_dot[..end];
             (&after_dot[end..], format!("{}.{}", sigil_prefix, ident))
+        } else if let Some(decl) =
+            crate::parser::rak::sigil_declaration(rest, type_constraint.as_deref())
+        {
+            // mrak: `sub f(#x)` / `sub f(~x)` take a native int / str.
+            let (r, name, native) = decl?;
+            type_constraint = Some(native.to_string());
+            (r, name)
         } else {
             super::super::var_name(rest)?
         };

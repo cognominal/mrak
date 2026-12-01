@@ -1,12 +1,18 @@
 # The rak tests (paths under t/rak/) that mrak passes; `make mrak-test` runs these.
 # Add a file when prove passes it cleanly. Keep the list sorted (LC_ALL=C).
 t/02-rakudo/rak/001-dot-subscript-numeric.t
+t/02-rakudo/rak/003-new-sigil-str.t
+t/02-rakudo/rak/004-dot-subscript-sigil.t
+t/02-rakudo/rak/005-dot-subscript-name.t
 t/02-rakudo/rak/006-dotty-semantics.t
 t/02-rakudo/rak/007-naked-juxtaposition.rak
+t/02-rakudo/rak/008-leading-dotty.rak
 t/02-rakudo/rak/009-leading-dotty-gating.raku
+t/02-rakudo/rak/013-dot-subscript-quoted.rak
 t/02-rakudo/rak/014-dot-subscript-quoted-gating.raku
 t/02-rakudo/rak/015-indirect-call.rak
 t/02-rakudo/rak/016-indirect-call-gating.raku
+t/02-rakudo/rak/017-new-sigils-gating.raku
 t/02-rakudo/rak/018-modules-load.t
 t/02-rakudo/rak/019-module-eval.t
 t/02-rakudo/rak/034-rakmod.rak

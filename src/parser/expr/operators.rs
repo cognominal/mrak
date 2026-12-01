@@ -620,6 +620,7 @@ pub(super) fn parse_prefix_unary_op(input: &str) -> Option<(PrefixUnaryOp, usize
         Some((PrefixUnaryOp::StrBitNeg, 2))
     } else if input.starts_with('~')
         && !input.starts_with("~~")
+        && !crate::parser::rak::starts_sigil_var(input) // mrak: `~name` is rak's str sigil
         && (starts_hyper_prefix_marker(&input[1..])
             || starts_another_prefix(&input[1..])
             || glued_slip(&input[1..])

@@ -5,20 +5,20 @@
 //!
 //! In rak mode `.` subscripts and `->` calls:
 //!
-//! - `.1` is `[1]`, `.name` is `<name>`, `.'k'` is `{'k'}` and `."k"` is
-//!   `{"k"}`; `.name(args)`, `.name: args` and `."name"(args)` stay method calls;
+//! - `.1` is `[1]`, `.name` is `<name>`, `.'k'` is `{'k'}`, `."k"` is
+//!   `{"k"}`, `.~k` is `{~k}` and `.#i` is `[#i]`; `.name(args)`,
+//!   `.name: args` and `."name"(args)` stay method calls;
 //! - `.$var`, `.@var` and `.&f` are errors that name the `->` spelling;
 //! - with no term before it, a dotty subscript applies to `$_` (`.a`, `.1`), and
 //!   so does `->name` (`->elems`), unless what follows the word can only start
 //!   a pointy block's signature (`->Int $x { }`).
-//!
-//! The `.~k` / `.#i` subscripts wait for the `~` and `#` sigils.
 
 use crate::ast::{Expr, IndexSpelling};
 use crate::parser::parse_result::{PError, PResult};
 use crate::value::Value;
 
 use super::naked::identifier_len;
+use super::sigils::RakSigil;
 
 /// A dotty subscript's key, to apply to the term before it.
 pub(crate) struct DottyIndex {
@@ -61,6 +61,13 @@ pub(crate) fn dotty_subscript(
             .map_err(|_| PError::fatal(format!("Index .{} is too large", &r[..digits])))?;
         let index = Expr::Literal(Value::int(n));
         return Ok(Some((&r[digits..], positional(index))));
+    }
+    if let Some((after, sigil, name)) = super::sigils::sigil_var(r) {
+        let index = Expr::Var(name);
+        return Ok(Some(match sigil {
+            RakSigil::Int => (after, positional(index)),
+            RakSigil::Str => (after, keyed(index, IndexSpelling::Subscript)),
+        }));
     }
     if let Some(len) = identifier_len(r) {
         let after = &r[len..];
@@ -209,6 +216,8 @@ mod tests {
         assert_eq!(rest_after(".12.3"), Some(".3"));
         assert_eq!(rest_after(".name-x = 1"), Some(" = 1"));
         assert_eq!(rest_after(".'k'.x"), Some(".x"));
+        assert_eq!(rest_after(".~k.#i = 1"), Some(".#i = 1"));
+        assert_eq!(rest_after(".#i.x"), Some(".x"));
     }
 
     #[test]

@@ -124,6 +124,7 @@ fn parse_pointy_param_inner(input: &str) -> PResult<'_, ParamDef> {
             || r2.starts_with('&')
             || r2.starts_with('*')
             || r2.starts_with('\\')
+            || crate::parser::rak::starts_sigil_var(r2) // mrak: `-> Int #x`, an error
             || (r2.starts_with(':')
                 && r2.len() > 1
                 && matches!(r2.as_bytes()[1], b'$' | b'@' | b'%' | b'&'))
@@ -542,7 +543,16 @@ fn parse_pointy_param_inner(input: &str) -> PResult<'_, ParamDef> {
     }
 
     let original_sigil = rest.as_bytes().first().copied().unwrap_or(b'$');
-    let (rest, name) = var_name(rest)?;
+    let (rest, name) = if let Some(decl) =
+        crate::parser::rak::sigil_declaration(rest, type_constraint.as_deref())
+    {
+        // mrak: `-> #x { }` / `-> ~x { }` take a native int / str.
+        let (r, name, native) = decl?;
+        type_constraint = Some(native.to_string());
+        (r, name)
+    } else {
+        var_name(rest)?
+    };
 
     // Shape constraint for array parameters: @a[3], @a[*]
     let mut shape_constraints = None;

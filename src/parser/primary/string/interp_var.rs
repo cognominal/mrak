@@ -120,6 +120,14 @@ pub(crate) fn try_interpolate_var<'a>(
     current: &mut String,
 ) -> Option<&'a str> {
     use index::parse_postcircumfix_index;
+    // mrak: `"#n"` / `"~s"` interpolate rak's sigiled variables.
+    if let Some(Ok((var_rest, var))) = crate::parser::rak::sigil_var_term(rest) {
+        if !current.is_empty() {
+            parts.push(Expr::Literal(literal_str(std::mem::take(current))));
+        }
+        parts.push(var);
+        return Some(var_rest);
+    }
     if rest.starts_with('$') && rest.len() > 1 {
         let next = rest.as_bytes()[1] as char;
         // Special variable $/ (match variable)

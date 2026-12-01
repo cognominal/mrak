@@ -424,6 +424,16 @@ fn parse_for_pointy_param_inner(input: &str) -> PResult<'_, ParamDef> {
         p.block_param = true;
         return Ok((r, p));
     }
+    // mrak: a rak-sigiled loop variable (`-> #i`, or `-> Int #i`, an error)
+    // is the pointy parameter parser's.
+    let after_type = super::super::sub_param::parse_type_constraint_expr(input)
+        .and_then(|(r, _)| ws(r).ok())
+        .map_or(input, |(r, _)| r);
+    if crate::parser::rak::starts_sigil_var(input)
+        || crate::parser::rak::starts_sigil_var(after_type)
+    {
+        return super::pointy_param::parse_pointy_param(input);
+    }
     let rest = input;
     let mut type_constraint = None;
     // Use parse_type_constraint_expr so coercion types (`IO()`, `Int(Str)`),
