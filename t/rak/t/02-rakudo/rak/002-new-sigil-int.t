@@ -76,16 +76,31 @@ throws-like 'my #n is Int = 5;', Exception,
 # identical `my int $x where ...` form directly: same message, same for
 # both a satisfying and a violating value.
 
-throws-like 'my #n where * > 0 = 5;', Exception,
-    'a `where` constraint on #n dies even when satisfied, inheriting the "Subsets of native types not yet implemented" limitation';
+# An implementation that has native subsets (mrak, on mutsu) keeps the value.
+if $*RAKU.compiler.name eq 'rakudo' {
+    throws-like 'my #n where * > 0 = 5;', Exception,
+        'a `where` constraint on #n dies even when satisfied, inheriting the "Subsets of native types not yet implemented" limitation';
+}
+else {
+    is try-eval('my #n where * > 0 = 5; #n'), 5,
+        'a satisfied `where` constraint on #n keeps the value';
+}
 
 throws-like 'my #n where * > 0 = -5;', Exception,
     'a `where` constraint on #n dies when violated too (same underlying native-subset limitation, not the condition itself)';
 
 # --- inherited native-scalar limitation: state is not yet implemented ---
 
-throws-like 'sub f { state #n = 0; #n++ }; f; f;', Exception,
-    '#n cannot be state-scoped yet, inheriting the existing "Natively typed state variables not yet implemented" limitation';
+# An implementation that has native state variables (mrak, on mutsu) keeps
+# the count between calls.
+if $*RAKU.compiler.name eq 'rakudo' {
+    throws-like 'sub f { state #n = 0; #n++ }; f; f;', Exception,
+        '#n cannot be state-scoped yet, inheriting the existing "Natively typed state variables not yet implemented" limitation';
+}
+else {
+    is try-eval('sub f { state #n = 0; #n++ }; f; f'), 1,
+        'a state #n keeps its value between calls';
+}
 
 # --- attributes: has #.x is a public native-int attribute ---
 

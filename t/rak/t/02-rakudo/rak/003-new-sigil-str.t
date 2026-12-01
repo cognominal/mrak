@@ -73,10 +73,18 @@ throws-like 'my ~s is Str = "a";', Exception,
 # `my str $x where ...` form directly: same message, same for both a
 # satisfying and a violating value.
 
-throws-like 'my ~s where *.chars > 0 = "ok";', Exception,
-    'a `where` constraint on ~s dies even when satisfied, inheriting the "Subsets of native types not yet implemented" limitation';
+# In rak `*.chars` is a subscript: `*->chars` is the method call. An
+# implementation that has native subsets (mrak, on mutsu) keeps the value.
+if $*RAKU.compiler.name eq 'rakudo' {
+    throws-like 'my ~s where *->chars > 0 = "ok";', Exception,
+        'a `where` constraint on ~s dies even when satisfied, inheriting the "Subsets of native types not yet implemented" limitation';
+}
+else {
+    is try-eval('my ~s where *->chars > 0 = "ok"; ~s'), 'ok',
+        'a satisfied `where` constraint on ~s keeps the value';
+}
 
-throws-like 'my ~s where *.chars > 0 = "";', Exception,
+throws-like 'my ~s where *->chars > 0 = "";', Exception,
     'a `where` constraint on ~s dies when violated too (same underlying native-subset limitation, not the condition itself)';
 
 # --- attributes: has ~.x is a public native-str attribute ---

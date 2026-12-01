@@ -8,7 +8,7 @@ use nqp;
 #
 # irak-feedback and irak-enter need no terminal, so they are called directly.
 
-plan 65;
+plan 69;
 
 %*ENV<RAKUDO_LINE_EDITOR> = 'none';   # keep the history file alone
 my $repl = REPL.new(nqp::getcomp('Raku'), {}, True);
@@ -51,13 +51,18 @@ is spans('say foo, bar'), 'say:routine foo:naked-string bar:naked-string', 'the 
 is spans('say foo bar'),  'say:routine foo:naked-string bar:naked-string', 'juxtaposed words';
 is spans('sub hello {}; say hello'), 'sub:keyword say:routine hello:routine',
   'a declared sub is a routine';
-is spans('ls -l'),        'ls:command',      'a command';
+is spans('ls -l'),        'ls:builtin',      'a builtin';
 is spans('my $x; say $x, @*ARGS'), 'my:keyword $x:variable say:routine $x:variable @*ARGS:variable',
   'variables';
 is spans('my ~s; say ~s'), 'my:keyword ~s:variable say:routine ~s:variable', 'rak sigil variables';
-is spans('ls /etc ./a b/c ~ data.txt'), 'ls:command /etc:path ./a:path b/c:path ~:path',
+is spans('ls /etc ./a b/c ~ data.txt'), 'ls:builtin /etc:path ./a:path b/c:path ~:path',
   'paths in arguments, not data.txt';
-is spans('ls ~root/x ~/y'), 'ls:command ~root/x:path ~/y:path', 'home directories are paths';
+is spans('ls ~root/x ~/y'), 'ls:builtin ~root/x:path ~/y:path', 'home directories are paths';
+is spans('git log'),       'git:command',     'an external command';
+is spans('ls | ^ls'),      'ls:builtin ^ls:command', '^ makes it external';
+is spans('@a | sort-by size'), 'my:keyword @a:variable sort-by:builtin', 'a topical builtin';
+is spans('sub top($x) is topical { }; @a | top'), 'sub:keyword my:keyword @a:variable top:routine',
+  'a topical user routine is a routine';
 is spans('/bin/ls ~/y'), '/bin/ls:command ~/y:path', 'a command spelled as a path';
 is spans('ls >out 2>"e r" <in'), 'ls:command out:path "e r":path in:path',
   'redirection targets are paths';
@@ -71,7 +76,7 @@ is spans('sub f($x, #y) { 1 }'), 'sub:keyword 1:number', 'two parameters (a cycl
 is spans('say "a b", <c d>, /x/'), 'say:routine "a b":string <c d>:string /x/:string',
   'quoted strings, word lists and regexes are strings';
 is spans('say 42, 0x1f, 3.5e0'), 'say:routine 42:number 0x1f:number 3.5e0:number', 'numbers';
-is spans('ls -l # list them'), 'ls:command # list them:comment', 'a comment';
+is spans('ls -l # list them'), 'ls:builtin # list them:comment', 'a comment';
 is spans('my #n = 3; say #n # n'), 'my:keyword #n:variable 3:number say:routine #n:variable # n:comment',
   'the grammar tells a comment from the # sigil';
 
