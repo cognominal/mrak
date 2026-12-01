@@ -63,8 +63,8 @@ fn ws_inner_with_bol(input: &str, bol: bool) -> PResult<'_, ()> {
         }
         // Try declarator doc comments (#|{...} / #={...}), embedded comments,
         // or plain line comments.
-        // mrak: `#name` is rak's int sigil, not a comment.
-        if r.starts_with('#') && !crate::parser::rak::starts_sigil_var(r) {
+        // mrak: `#name` (and `#!x`, `#.x`) is rak's int sigil, not a comment.
+        if r.starts_with('#') && !crate::parser::rak::starts_sigil_term(r) {
             saw_comment = true;
             if let Some(after) = skip_declarator_doc_comment(r) {
                 saw_leading_doc |= super::decl_doc::note_comment(r, after, true);

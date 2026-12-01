@@ -1,0 +1,50 @@
+# rak's `~` and `#` sigils on attributes (plan layer 1, step 2): `has #.x` is
+# `has int $.x`, `has ~!s` is `has str $!s`, and inside a method `#!x`, `~!x`
+# and `#.x` read them. Also: `#n->WHAT` autoboxes, and errors spell the rak
+# sigil, not the `$#n` scalar it is stored in.
+use Test;
+
+plan 17;
+
+class Counter {
+    has #.count = 5;
+    has ~.label = 'c';
+    has #!step = 2;
+    has ~!unit = 'x';
+    method bump { #!count += #!step; self }
+    method show { "~!label: #!count~!unit" }
+    method via-accessor { #.count * 10 }
+}
+
+my $c = Counter->new;
+is $c->count, 5, 'has #.x has an accessor and a default';
+is $c->label, 'c', 'has ~.x has an accessor and a default';
+is $c->bump->bump->count, 9, '#!x reads and writes the attribute';
+is $c->show, 'c: 9x', '#!x and ~!x interpolate';
+is $c->via-accessor, 90, '#.x calls the accessor';
+is Counter.new(count => 1, label => 'n')->show, 'n: 1x', 'the constructor takes the names';
+is Counter->new->count->WHAT, Int, 'a #.x attribute autoboxes to Int';
+is Counter->new->label->WHAT, Str, 'a ~.x attribute autoboxes to Str';
+
+class Zero { has #.n; has ~.s }
+is Zero->new->n, 0, 'an uninitialized #.x is 0';
+is Zero->new->s, '', 'an uninitialized ~.x is empty';
+
+role Named { has ~.name = 'r' }
+class Thing does Named { }
+is Thing->new->name, 'r', 'a role composes a ~.x attribute';
+
+throws-like 'class T1 { has int #.x }', Exception, message => /'native int'/,
+    'a typed #.x attribute is an error';
+throws-like 'class T2 { has Str ~!x }', Exception, message => /'native str'/,
+    'a typed ~!x attribute is an error';
+throws-like 'class T3 { has #x }', Exception, message => /'takes a twigil'/,
+    'a #-sigiled attribute needs a twigil';
+
+my #n = 5;
+is #n->WHAT, Int, '#n->WHAT autoboxes to Int';
+
+throws-like 'say #nope', X::Undeclared, message => /"'#nope'"/,
+    'an undeclared #-sigiled variable is named with its sigil';
+throws-like 'my ~label; say ~lable', X::Undeclared, message => /"'~label'"/,
+    'the suggestion is spelled with the rak sigil too';

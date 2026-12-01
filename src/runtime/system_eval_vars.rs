@@ -112,6 +112,12 @@ impl Interpreter {
         (sigil, var_name, suggestions): super::eval_var_scan::Undeclared,
     ) -> RuntimeError {
         let symbol = format!("{}{}", sigil, var_name);
+        // mrak: `#n` / `~s`, not the `$#n` / `$#~s` they are stored in.
+        let symbol = crate::parser::rak::display_symbol(&symbol).into_owned();
+        let suggestions: Vec<String> = suggestions
+            .iter()
+            .map(|s| crate::parser::rak::display_symbol(s).into_owned())
+            .collect();
         let mut attrs = ValueMap::default();
         attrs.insert("name".to_string(), Value::str(symbol.clone()));
         attrs.insert("symbol".to_string(), Value::str(symbol.clone()));

@@ -421,6 +421,8 @@ pub(in crate::parser::stmt) fn has_decl(input: &str) -> PResult<'_, Stmt> {
                 || r2.starts_with('$')
                 || r2.starts_with('@')
                 || r2.starts_with('%')
+                || crate::parser::rak::starts_sigil_attribute(r2)
+            // mrak: an error below
             {
                 // Extract smiley suffix and strip it for the type_constraint name
                 let (base, smiley) = if let Some(b) = tc.strip_suffix(":D") {
@@ -446,8 +448,17 @@ pub(in crate::parser::stmt) fn has_decl(input: &str) -> PResult<'_, Stmt> {
     let mut hash_key_type: Option<String> = None;
     let mut hash_key_type_expr = None;
 
-    let sigil = rest.as_bytes().first().copied().unwrap_or(0);
-    let (rest, _) = if sigil == b'$' || sigil == b'@' || sigil == b'%' || sigil == b'&' {
+    // mrak: `has #.x` is `has int $.x`, `has ~.x` is `has str $.x`.
+    let rak_attr =
+        crate::parser::rak::sigil_attribute(rest, type_constraint.as_deref()).transpose()?;
+    let sigil = match rak_attr {
+        Some(_) => b'$',
+        None => rest.as_bytes().first().copied().unwrap_or(0),
+    };
+    let (rest, _) = if let Some((r, native)) = rak_attr {
+        type_constraint = Some(native.to_string());
+        (r, ())
+    } else if sigil == b'$' || sigil == b'@' || sigil == b'%' || sigil == b'&' {
         (&rest[1..], ())
     } else {
         return Err(PError::expected("sigil ($, @, %, &)"));

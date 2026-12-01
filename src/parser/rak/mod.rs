@@ -26,7 +26,8 @@ mod sigils;
 pub(crate) use dotty::{bracket_arrow_error, dotty_subscript, topic_dotty};
 pub(crate) use naked::{juxtaposed, naked_string_term};
 pub(crate) use sigils::{
-    retyped_sigil_var_error, sigil_declaration, sigil_var_term, starts_sigil_var,
+    display_symbol, retyped_sigil_var_error, sigil_attribute, sigil_declaration, sigil_var_term,
+    starts_sigil_attribute, starts_sigil_term, starts_sigil_var,
 };
 
 use std::cell::Cell;
