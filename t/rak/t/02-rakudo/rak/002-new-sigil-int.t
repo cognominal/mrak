@@ -32,8 +32,7 @@ sub try-eval(str $code) { try EVAL($code) }
 is try-eval('my #n = 5; #n'), 5,
     'my #n = 5 declares a #-sigiled scalar and #n reads its value';
 
-todo '#n.WHAT autoboxing is not implemented yet';
-is try-eval('my #n = 5; #n.WHAT'), Int,
+is try-eval('my #n = 5; #n->WHAT'), Int,
     '#n autoboxes to Int when introspected (native storage, boxed on demand)';
 
 is try-eval('my #n; #n'), 0,
@@ -104,8 +103,7 @@ else {
 
 # --- attributes: has #.x is a public native-int attribute ---
 
-todo 'has #.x attributes are not implemented yet';
-is try-eval('class NewSigilIntAttr { has #.x = 5 }; NewSigilIntAttr.new(x => 9).x'), 9,
+is try-eval('class NewSigilIntAttr { has #.x = 5 }; NewSigilIntAttr.new(x => 9)->x'), 9,
     'has #.x declares a public native-int attribute with a working accessor and constructor argument, like `has int $.x` today';
 
 # --- signature parameters ---

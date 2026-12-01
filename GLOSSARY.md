@@ -5,7 +5,7 @@ interpreter written in Rust. The first section holds the terms specific to mrak.
 second is a copy of rak's own glossary (`GLOSSARY.md` in `cognominal/rak`), which stays
 authoritative: when the two differ, rak's wins and this copy is refreshed from it.
 
-The copy is taken from rak commit `bb04d7a828`, the commit `t/rak/` is pinned to, by
+The copy is taken from rak commit `5c51e5c4a3`, the commit `t/rak/` is pinned to, by
 `make mrak-sync-rak-tests`. Edit only the `## mrak` section by hand.
 
 ## Contents
