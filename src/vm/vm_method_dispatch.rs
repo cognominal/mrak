@@ -615,6 +615,10 @@ impl Interpreter {
                     // that lookup (`vm_jit::LOCAL_READ_SPOILERS`).
                     self.threads.sigilless_attrs_active = true;
                     crate::vm::vm_jit::note_local_read_spoiler();
+                    // The alias keys below arm the read-modify-write chain
+                    // walk too: without it `$x += 1` / `$x++` on a `has $x`
+                    // never reached `$!x` (`propagate_sigilless_alias_chain`).
+                    self.mark_sigilless_alias_seen();
                     // Set up bidirectional alias: !x ↔ alias_name
                     let attr_var = format!("!{actual_attr}");
                     self.env_mut().insert_sym_noting(

@@ -3591,6 +3591,7 @@ pub(crate) enum AssignOp {
 pub(crate) mod anon_state;
 pub(crate) mod atomic_op;
 pub(crate) mod attr_trait;
+// mrak: rak names the lower layers need (`has #x` names the attribute `x`).
 pub(crate) mod attribute_modifier;
 pub(crate) mod bind_decl;
 mod body_local_names;
@@ -3611,6 +3612,7 @@ pub(crate) mod package_header;
 pub(crate) mod parsed;
 mod placeholder_kind;
 pub(crate) mod placeholders;
+pub(crate) mod rak_names;
 pub(crate) mod routine_trait;
 pub(crate) mod shaped_decl;
 pub(crate) mod sigilless_decl;

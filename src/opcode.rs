@@ -5995,6 +5995,14 @@ fn class_own_attribute_names(body: &[Stmt]) -> Vec<Symbol> {
         })
         .collect();
     collect_nested_has_decl_names(body, &mut names);
+    // mrak: `has #x` declares the attribute `x`.
+    for name in &mut names {
+        let spelled = name.resolve();
+        let attr = crate::ast::rak_names::alias_attribute_name(&spelled);
+        if attr.len() != spelled.len() {
+            *name = Symbol::intern(attr);
+        }
+    }
     names
 }
 

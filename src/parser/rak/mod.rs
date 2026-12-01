@@ -23,6 +23,7 @@ mod dotty;
 mod naked;
 mod sigils;
 
+pub(crate) use crate::ast::rak_names::alias_attribute_name;
 pub(crate) use dotty::{bracket_arrow_error, dotty_subscript, topic_dotty};
 pub(crate) use naked::{juxtaposed, naked_string_term};
 pub(crate) use sigils::{

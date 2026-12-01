@@ -190,7 +190,8 @@ impl Interpreter {
             .find(|(n, decl)| *n == name && decl.sigil == sigil)
             .map(|(_, decl)| decl.clone())
             .expect("class_body_has_decl: no attr_decls entry for this Attr op's name");
-        let attr_name_str = decl.name.clone();
+        // mrak: `has #x` names the attribute `x`, aliased by `#x`.
+        let attr_name_str = crate::parser::rak::alias_attribute_name(&decl.name).to_string();
 
         // An initializer that can never satisfy the constraint is a
         // declaration-time error in rakudo, before anything is built.
@@ -418,7 +419,7 @@ impl Interpreter {
             // (it would be wrong for `has $.a = 42` — Nil should give (Any), not 42).
         }
         if decl.is_alias {
-            cx.class_def.alias_attributes.insert(attr_name_str.clone());
+            cx.class_def.alias_attributes.insert(decl.name.clone());
         }
         if let Some(tc) = &decl.type_constraint {
             // Resolve ::?CLASS to the current class name

@@ -780,10 +780,12 @@ impl Interpreter {
                 if !class_def.alias_attributes.is_empty() {
                     crate::vm::vm_method_call_attrs::note_alias_meta_written();
                 }
-                for attr_name in &class_def.alias_attributes {
+                // An alias names its attribute (`x`), except a rak one (`#x`).
+                for alias in &class_def.alias_attributes {
+                    let attr_name = crate::parser::rak::alias_attribute_name(alias);
                     attrs.insert(
                         MetaNs::AttrAlias.owned_key_for_str(attr_name),
-                        Value::str(attr_name.to_string()),
+                        Value::str(alias.to_string()),
                     );
                 }
             }

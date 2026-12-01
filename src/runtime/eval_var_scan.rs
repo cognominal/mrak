@@ -446,12 +446,14 @@ impl UndeclaredVars<'_> {
                 for s in list {
                     match s {
                         Stmt::HasDecl { name, is_alias, .. } => {
-                            let attr = name.resolve();
+                            let alias = name.resolve();
+                            // mrak: `has #x` declares `$!x`, aliased by `#x`.
+                            let attr = crate::parser::rak::alias_attribute_name(&alias);
                             // Rakudo's "did you mean" for a bare `$name` that
                             // refers to an attribute suggests `$!name`.
                             v.declare(&format!("!{}", attr));
                             if *is_alias {
-                                v.declare(&attr);
+                                v.declare(&alias);
                             }
                         }
                         Stmt::VarDecl { name, .. } => v.declare(name),

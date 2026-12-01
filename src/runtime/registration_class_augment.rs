@@ -573,7 +573,9 @@ impl Interpreter {
                         stmt,
                         crate::opcode::AttrDeclChunks::default(),
                     );
-                    let attr_name_str = decl.name.clone();
+                    // mrak: `has #x` names the attribute `x`, aliased by `#x`.
+                    let attr_name_str =
+                        crate::parser::rak::alias_attribute_name(&decl.name).to_string();
                     let attr_var_name = if decl.is_public {
                         format!(".{}", attr_name_str)
                     } else {
@@ -609,7 +611,7 @@ impl Interpreter {
                             Self::mark_attr_where_constraint_seen();
                         }
                         if decl.is_alias {
-                            class_def.alias_attributes.insert(attr_name_str.clone());
+                            class_def.alias_attributes.insert(decl.name.clone());
                         }
                         if let Some(tc) = &decl.type_constraint {
                             class_def

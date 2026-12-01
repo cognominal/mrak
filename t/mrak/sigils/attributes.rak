@@ -1,13 +1,13 @@
 # rak's `~` and `#` sigils on attributes (plan layer 1, step 2): `has #.x` is
 # `has int $.x`, `has ~!s` is `has str $!s`, and inside a method `#!x`, `~!x`
-# and `#.x` read them; `has #x` is `has int $x`, read as `#x`. Also:
+# and `#.x` read them; `has #x` is `has int $x`, read as `#x` or `#!x`. Also:
 # `#n->WHAT` autoboxes, errors spell the rak sigil, not the `$#n` scalar it is
 # stored in, and a `#!` or `#.` in a line's first column opens a comment.
 #!todo a comment, not an attribute
 #.note a comment too
 use Test;
 
-plan 18;
+plan 22;
 
 class Counter {
     has #.count = 5;
@@ -48,6 +48,24 @@ class Alias {
     method m { #x += 2; "~s#x" }
 }
 is Alias->new->m, 'a5', 'has #x and has ~s are read and written as #x and ~s';
+
+class Twigil {
+    has #x = 3;
+    has ~s = 'a';
+    method int-alias { #x += 2; #!x }
+    method str-alias { ~s ~= 'b'; ~!s }
+    method set { #!x = 7 }
+    method get { #x }
+    method shadow { my #x = 9; #x + #!x }
+}
+is Twigil->new->int-alias, 5, 'has #x is also #!x';
+is Twigil->new->str-alias, 'ab', 'has ~s is also ~!s';
+{
+    my $t = Twigil->new;
+    $t->set;
+    is $t->get, 7, 'a #!x written in one method is #x in another';
+}
+is Twigil->new->shadow, 12, 'a my #x shadows the alias, not the attribute';
 
 my #n = 1;
 #n = 4;
