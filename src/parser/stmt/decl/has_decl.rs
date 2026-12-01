@@ -448,14 +448,15 @@ pub(in crate::parser::stmt) fn has_decl(input: &str) -> PResult<'_, Stmt> {
     let mut hash_key_type: Option<String> = None;
     let mut hash_key_type_expr = None;
 
-    // mrak: `has #.x` is `has int $.x`, `has ~.x` is `has str $.x`.
+    // mrak: `has #.x` is `has int $.x`, `has ~.x` is `has str $.x`, and
+    // `has #x` is `has int $x` under the name `#x`.
     let rak_attr =
         crate::parser::rak::sigil_attribute(rest, type_constraint.as_deref()).transpose()?;
     let sigil = match rak_attr {
         Some(_) => b'$',
         None => rest.as_bytes().first().copied().unwrap_or(0),
     };
-    let (rest, _) = if let Some((r, native)) = rak_attr {
+    let (rest, _) = if let Some((r, native, _)) = rak_attr {
         type_constraint = Some(native.to_string());
         (r, ())
     } else if sigil == b'$' || sigil == b'@' || sigil == b'%' || sigil == b'&' {
@@ -475,7 +476,10 @@ pub(in crate::parser::stmt) fn has_decl(input: &str) -> PResult<'_, Stmt> {
     };
 
     let (rest, name) = take_while1(rest, |c: char| c.is_alphanumeric() || c == '_' || c == '-')?;
-    let name = name.to_string();
+    let name = match rak_attr {
+        Some((_, _, prefix)) if is_alias => format!("{prefix}{name}"),
+        _ => name.to_string(),
+    };
 
     // `has $.x: ARGLIST` -- see `parse_colon_arglist`. When present, the rest
     // of this declaration is parsed from an empty statement (`;`) and the real

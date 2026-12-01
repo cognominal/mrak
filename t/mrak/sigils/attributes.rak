@@ -1,10 +1,13 @@
 # rak's `~` and `#` sigils on attributes (plan layer 1, step 2): `has #.x` is
 # `has int $.x`, `has ~!s` is `has str $!s`, and inside a method `#!x`, `~!x`
-# and `#.x` read them. Also: `#n->WHAT` autoboxes, and errors spell the rak
-# sigil, not the `$#n` scalar it is stored in.
+# and `#.x` read them; `has #x` is `has int $x`, read as `#x`. Also:
+# `#n->WHAT` autoboxes, errors spell the rak sigil, not the `$#n` scalar it is
+# stored in, and a `#!` or `#.` in a line's first column opens a comment.
+#!todo a comment, not an attribute
+#.note a comment too
 use Test;
 
-plan 17;
+plan 18;
 
 class Counter {
     has #.count = 5;
@@ -38,10 +41,19 @@ throws-like 'class T1 { has int #.x }', Exception, message => /'native int'/,
     'a typed #.x attribute is an error';
 throws-like 'class T2 { has Str ~!x }', Exception, message => /'native str'/,
     'a typed ~!x attribute is an error';
-throws-like 'class T3 { has #x }', Exception, message => /'takes a twigil'/,
-    'a #-sigiled attribute needs a twigil';
 
-my #n = 5;
+class Alias {
+    has #x = 3;
+    has ~s = 'a';
+    method m { #x += 2; "~s#x" }
+}
+is Alias->new->m, 'a5', 'has #x and has ~s are read and written as #x and ~s';
+
+my #n = 1;
+#n = 4;
+is #n, 4, 'a #n in the first column is still the variable';
+
+#n = 5;
 is #n->WHAT, Int, '#n->WHAT autoboxes to Int';
 
 throws-like 'say #nope', X::Undeclared, message => /"'#nope'"/,

@@ -255,6 +255,24 @@ pub(crate) fn unit_text_at(input: &str) -> Option<(std::sync::Arc<str>, usize)> 
     })
 }
 
+/// mrak: whether `input` starts a line of the buffer being parsed (its start,
+/// or just after a newline); false when `input` is not in that buffer.
+// Cost: O(1).
+pub(in crate::parser) fn starts_source_line(input: &str) -> bool {
+    let addr = input.as_ptr() as usize;
+    ORIGINAL_SOURCE.with(|s| {
+        let origin = s.borrow();
+        let Some(text) = origin.text.as_deref() else {
+            return false;
+        };
+        if origin.ptr == 0 || addr < origin.ptr || addr > origin.ptr + origin.len {
+            return false;
+        }
+        let offset = addr - origin.ptr;
+        offset == 0 || text.as_bytes().get(offset - 1) == Some(&b'\n')
+    })
+}
+
 /// Set the original source for $?LINE computation.
 pub(super) fn set_original_source(source: &str) {
     let newlines = newline_index(source);

@@ -112,11 +112,9 @@ fn sigil_twigil(input: &str) -> Option<(&str, RakSigil, char)> {
         _ => return None,
     };
     identifier_len(&input[2..])?;
-    // A `#!` that starts the unit is its shebang line (`#!mrak`).
-    if twigil == '!'
-        && sigil == RakSigil::Int
-        && crate::parser::primary::unit_offset_of(input) == Some(0)
-    {
+    // A `#!` or `#.` in a line's first column opens a comment, as does a
+    // shebang (`#!mrak`); indented, it is an attribute (`#!count += 1`).
+    if sigil == RakSigil::Int && crate::parser::primary::starts_source_line(input) {
         return None;
     }
     Some((&input[1..], sigil, twigil))
@@ -155,31 +153,32 @@ pub(crate) fn sigil_var_term(input: &str) -> Option<PResult<'_, Expr>> {
 
 /// A rak-sigiled attribute after `has`: `has #.x` is `has int $.x` and
 /// `has ~!s` is `has str $!s`, so the attribute is an ordinary scalar one
-/// named `x` with the usual accessor and constructor key. Gives the text
-/// after the sigil, where the twigil and the name are still to parse, and the
-/// native type. A written type is an error, as on `my`, and so is a missing
-/// twigil: Raku's `has $x` makes `$x` an alias of `$!x`, and `#x` is no such
-/// alias, since a rak-sigiled scalar lives under another name.
+/// named `x` with the usual accessor and constructor key. Without a twigil,
+/// `has #x` is `has int $x`: a private attribute read through the alias `#x`,
+/// so it is named after the scalar `#x` is stored in ([`sigil_var_name`]).
+/// Gives the text after the sigil, where the twigil (if any) and the name
+/// are still to parse, the native type, and the prefix that names an alias
+/// attribute. A written type is an error, as on `my`.
 // Cost: O(w), w = length of the name.
 pub(crate) fn sigil_attribute<'a>(
     input: &'a str,
     written_type: Option<&str>,
-) -> Option<Result<(&'a str, &'static str), PError>> {
-    let (rest, sigil) = match sigil_twigil(input) {
-        Some((rest, sigil, _)) => (rest, sigil),
+) -> Option<Result<(&'a str, &'static str, &'static str), PError>> {
+    let (rest, sigil, prefix) = match sigil_twigil(input) {
+        Some((rest, sigil, _)) => (rest, sigil, ""),
         None => {
             let (_, sigil, _) = sigil_var(input)?;
-            let (g, name) = (sigil.glyph(), &input[1..]);
-            let name = &name[..identifier_len(name).unwrap_or(0)];
-            return Some(Err(PError::fatal(format!(
-                "A '{g}'-sigiled attribute takes a twigil: 'has {g}.{name}' or 'has {g}!{name}'"
-            ))));
+            let prefix = match sigil {
+                RakSigil::Int => "#",
+                RakSigil::Str => "#~",
+            };
+            (&input[1..], sigil, prefix)
         }
     };
     if let Some(ty) = written_type {
         return Some(Err(typed_sigil_error(sigil, ty)));
     }
-    Some(Ok((rest, sigil.native_type())))
+    Some(Ok((rest, sigil.native_type(), prefix)))
 }
 
 /// Whether `input` starts with a rak-sigiled attribute declaration.
