@@ -831,6 +831,8 @@ pub(in crate::parser) fn regex_lit(input: &str) -> PResult<'_, Expr> {
     if let Some(r) = input
         .strip_prefix("tr")
         .or_else(|| input.strip_prefix("TR"))
+        // mrak: elsewhere a rak `tr` is a naked word (`tr;`).
+        .filter(|r| !crate::parser::rak::is_rak_mode() || crate::parser::rak::tr_quote_follows(r))
         .and_then(parse_trans_adverbs)
     {
         let TransHead {

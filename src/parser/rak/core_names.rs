@@ -594,7 +594,6 @@ const NAMES: &[&str] = &[
     "temp",
     "time",
     "token",
-    "tr",
     "trim",
     "trim-leading",
     "trim-trailing",
@@ -636,7 +635,6 @@ const NAMES: &[&str] = &[
     "without",
     "wordcase",
     "words",
-    "y",
     "zip",
 ];
 

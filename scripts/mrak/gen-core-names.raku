@@ -5,7 +5,10 @@
 #
 # Run from the repository root with rakudo: raku scripts/mrak/gen-core-names.raku
 
-# Words the grammar knows that are no symbol of the setting.
+# Words the grammar knows that are no symbol of the setting. `tr` and `y` are
+# not among them: rak's `is-identifier-known` does not know them either, so
+# `tr` is a naked string unless a quote delimiter is glued to it, and `y`
+# one before a word (`naked.rs`, rak's `rak-tr-quote` and `quote:sym<y>`).
 my @grammar-words = <
     self if unless for while until given when default loop repeat do try gather
     supply react whenever start lazy eager hyper race quietly sink once with
@@ -14,7 +17,7 @@ my @grammar-words = <
     module package enum subset regex token rule macro use no need require import
     is does but so not BEGIN CHECK INIT END ENTER LEAVE KEEP UNDO FIRST NEXT LAST
     PRE POST CATCH CONTROL QUIT CLOSE DOC COMPOSE q qq qw qqw qx qqx Q rx m ms s
-    ss tr y CORE MY OUR GLOBAL PROCESS OUTER CALLER DYNAMIC UNIT SETTING LEXICAL
+    ss CORE MY OUR GLOBAL PROCESS OUTER CALLER DYNAMIC UNIT SETTING LEXICAL
     CLIENT OUTERS CALLERS COMPILING
 >;
 

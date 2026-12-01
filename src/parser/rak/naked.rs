@@ -8,8 +8,12 @@
 //!   `f foo, bar`. Only a naked word starts a juxtaposed item, so `f foo 42`
 //!   stays an error and a word infix (`toto eq toto`) wins.
 //!
-//! The rak spellings are not yet supported: `tr` quoting, escapes,
-//! interpolation and globbing in naked strings (rak-plans/features/naked-strings.md).
+//! - `tr` / `TR` is a naked word unless a quote delimiter is glued to it
+//!   (`tr/a/b/`, rak's `rak-tr-quote`), and `y` only before a word: `y;` is
+//!   Perl's `y///`, which rak rejects (its `quote:sym<y>`).
+//!
+//! Escapes, interpolation and globbing in naked strings are not yet supported:
+//! rak plans them without a settled rule (rak-plans/features/naked-strings.md).
 
 use crate::ast::Expr;
 use crate::parser::helpers::{is_raku_identifier_continue, is_raku_identifier_start};
@@ -66,7 +70,32 @@ fn naked_word_len(input: &str) -> Option<usize> {
     if after.starts_with('(') || after.starts_with("::") || after.trim_start().starts_with("=>") {
         return None;
     }
+    if !quote_word_is_naked(&input[..len], after) {
+        return None;
+    }
     (!is_known(&input[..len])).then_some(len)
+}
+
+/// Whether `after`, the text glued to a `tr` or `TR`, makes it a
+/// transliteration (rak's `rak-tr-quote`), or an adverbed one (`tr:d/a//`),
+/// which mutsu reads too. Anything else leaves a naked word.
+// Cost: O(1).
+pub(crate) fn tr_quote_follows(after: &str) -> bool {
+    after.starts_with(['/', '!', '|', '#', ',', '{', '[', ':'])
+}
+
+/// Whether the quote word `word`, followed by `after`, is a naked word: `tr`
+/// and `TR` unless glued to a delimiter rak reads as a transliteration, `y`
+/// when a word follows. Any other word passes.
+// Cost: O(g), g = length of the horizontal whitespace after `y`.
+fn quote_word_is_naked(word: &str, after: &str) -> bool {
+    match word {
+        "tr" | "TR" => !tr_quote_follows(after),
+        "y" => after
+            .trim_start_matches([' ', '\t'])
+            .starts_with(|c: char| c == '_' || c.is_alphanumeric()),
+        _ => true,
+    }
 }
 
 /// In rak mode, the naked string `input` starts with, as a `Str` literal.
@@ -130,6 +159,20 @@ mod tests {
         assert_eq!(naked_word_len("foo => 1"), None);
         assert_eq!(naked_word_len("Foo::Bar"), None);
         assert_eq!(naked_word_len("say foo"), None);
+    }
+
+    #[test]
+    fn tr_and_y_are_naked_words_unless_they_quote() {
+        assert_eq!(naked_word_len("tr;"), Some(2));
+        assert_eq!(naked_word_len("tr z"), Some(2));
+        assert_eq!(naked_word_len("TR"), Some(2));
+        assert_eq!(naked_word_len("tr/a/b/"), None);
+        assert_eq!(naked_word_len("tr, 1"), None);
+        assert_eq!(naked_word_len("TR{a}{b}"), None);
+        assert_eq!(naked_word_len("y z"), Some(1));
+        assert_eq!(naked_word_len("y;"), None);
+        assert_eq!(naked_word_len("y/a/b/"), None);
+        assert_eq!(naked_word_len("s z"), None);
     }
 
     #[test]

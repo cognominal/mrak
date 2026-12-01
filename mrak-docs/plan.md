@@ -18,9 +18,12 @@ In this order, each step reusing the one before:
 
 Each feature asks `parser::rak::is_rak_mode()` and ships with a gating test.
 
-1. The rest of naked strings: escapes, interpolation, globbing, `tr` quoting, and
-   checking `->$var` / `->&f`. Spacing around redirection waits for layer 2.
-   (Naked words, their juxtaposition and the `->` method arrow are done.)
+1. The rest of naked strings: escapes, interpolation and globbing. rak only plans
+   them, and leaves the interpolation rule open
+   (`rak-plans/features/naked-strings.md`), so they wait for rak's rule.
+   Spacing around redirection waits for layer 2. (Naked words, their
+   juxtaposition, `tr` and `y` as naked words, and the `->` method arrow with
+   `->$var` / `->&f` are done.)
 2. Indentation as syntax, then tree expressions.
 3. myaml.
 

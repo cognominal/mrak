@@ -3,7 +3,7 @@
 # in a `.raku` file, or under `mutsu -e`, must stay Raku.
 use Test;
 
-plan 15;
+plan 21;
 
 sub count(*@a) { @a->elems }
 
@@ -19,6 +19,15 @@ is count(Int), 1, 'a type is no naked string';
 is (pi > 3), True, 'a setting term is no naked string';
 sub later { 'called' }
 is later, 'called', 'a sub declared before is called';
+my $w = tr;
+is $w, 'tr', 'tr alone is a naked string';
+is count(x tr z), 3, 'so is tr before a word';
+is (TR), 'TR', 'and TR';
+my $t = 'abc';
+$t ~~ tr/a/x/;
+is $t, 'xbc', 'tr glued to a delimiter still transliterates';
+is count(y z), 2, 'y before a word is a naked string';
+throws-like 'say y;', Exception, 'y before a non-word stays an error';
 my $r = 0;
 for 1..2 -> $x { $r += $x }
 is $r, 3, 'a pointy block still parses';
