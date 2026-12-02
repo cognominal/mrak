@@ -143,9 +143,11 @@ impl Interpreter {
                 .unwrap_or_else(|| "out".to_string());
             let finalize_and_get_content = || -> String {
                 let pid = live_pid;
-                if let Ok(mut map) = super::builtins_system::live_proc_map().lock()
-                    && let Some(mut state) = map.remove(&pid)
-                {
+                let removed = super::builtins_system::live_proc_map()
+                    .lock()
+                    .ok()
+                    .and_then(|mut map| map.remove(&pid));
+                if let Some(mut state) = removed {
                     // Do NOT close stdin here -- let the explicit .close handle it.
                     // Closing stdin prematurely breaks concurrent writes from `start` blocks.
                     // What a line-at-a-time `get` read ahead precedes the
@@ -231,6 +233,35 @@ impl Interpreter {
                     return Ok(Value::str(content));
                 }
                 "lines" => {
+                    let is_live = super::builtins_system::live_proc_map()
+                        .lock()
+                        .ok()
+                        .is_some_and(|map| map.contains_key(&live_pid));
+                    if is_live {
+                        let limit = args
+                            .iter()
+                            .find(|v| !matches!(v.view(), ValueView::Pair(..)))
+                            .and_then(|v| match v.view() {
+                                ValueView::Int(n) => Some(n.max(0)),
+                                _ => None,
+                            });
+                        let mut iter_attrs = HashMap::new();
+                        iter_attrs.insert("live-pid".to_string(), Value::int(live_pid));
+                        iter_attrs.insert("is-err".to_string(), Value::truth(pipe_type == "err"));
+                        if let Some(n) = limit {
+                            iter_attrs.insert(
+                                "remaining".to_string(),
+                                Value::container_ref(crate::gc::Gc::new(
+                                    crate::value::ContainerCell::new(Value::int(n)),
+                                )),
+                            );
+                        }
+                        let iter = Value::make_instance(
+                            Symbol::intern("LivePipeLinesIterator"),
+                            iter_attrs,
+                        );
+                        return Ok(Value::seq_deferred(crate::value::SeqSource::Iterator(iter)));
+                    }
                     let content = finalize_and_get_content();
                     let trimmed = content.strip_suffix('\n').unwrap_or(&content);
                     let lines: Vec<Value> = if trimmed.is_empty() {
@@ -243,6 +274,21 @@ impl Interpreter {
                     };
                     // `IO::Handle.lines` is a Seq, on a pipe as on a file.
                     return Ok(Value::seq(lines));
+                }
+                "read" => {
+                    let count = args
+                        .iter()
+                        .find(|v| !matches!(v.view(), ValueView::Pair(..)))
+                        .and_then(|v| v.as_int())
+                        .map(|n| n.max(0) as usize)
+                        .unwrap_or(65536);
+                    let bytes = crate::runtime::live_pipe_lines::read_bytes(
+                        live_pid,
+                        pipe_type == "err",
+                        count,
+                    )
+                    .unwrap_or_default();
+                    return Ok(Self::make_buf(bytes));
                 }
                 // A line at a time while the child runs: it may answer a
                 // line and then wait on its stdin for the parent.
@@ -258,7 +304,7 @@ impl Interpreter {
                     return Ok(Value::str(line.to_string()));
                 }
                 "close" => {
-                    let _ = finalize_and_get_content();
+                    crate::runtime::live_pipe_lines::close_pipe(live_pid, pipe_type == "err");
                     // `.close` on a Proc pipe returns the owning Proc.
                     if let Ok(map) = super::builtins_system::proc_by_pid_map().lock()
                         && let Some(proc) = map.get(&live_pid)

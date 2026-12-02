@@ -12,7 +12,10 @@ impl Interpreter {
     /// `EVAL`'d string or tree), so a unit that needs a prelude gets it on
     /// each of them (#16203).
     // Cost: O(g * n), g = number of gates, n = size of the unit's text view.
-    pub(super) fn inject_unit_preludes(code: &CodeText<'_>, stmts: &mut Vec<Stmt>) {
+    pub(super) fn inject_unit_preludes(&self, code: &CodeText<'_>, stmts: &mut Vec<Stmt>) {
+        // mrak: rak's runtime, prepended before Iterator/Hash::Ordered below so those
+        // preludes end up ahead of rak's setting (ADR mrak-0004).
+        let rak_setting = self.inject_rak_setting(code, stmts);
         Self::inject_prelude_roles(code, stmts);
         Self::inject_iosocket_prelude(code, stmts);
         Self::inject_repository_spec_prelude(code, stmts);
@@ -23,9 +26,9 @@ impl Interpreter {
         Self::inject_trait_mod_is_export_prelude(code, stmts);
         Self::inject_metamodel_role_prelude(code, stmts);
         Self::inject_enumeration_prelude(code, stmts);
-        Self::inject_iterator_role_prelude(code, stmts);
+        Self::inject_iterator_role_prelude(code, stmts, rak_setting);
         Self::inject_array_typed_role_prelude(code, stmts);
-        Self::inject_hash_ordered_prelude(code, stmts);
+        Self::inject_hash_ordered_prelude(code, stmts, rak_setting);
         Self::inject_x_wrapper_prelude(code, stmts);
         Self::inject_tappable_prelude(code, stmts);
         Self::inject_awaitable_handle_prelude(code, stmts);
@@ -36,8 +39,6 @@ impl Interpreter {
         Self::inject_doc_markup_prelude(code, stmts);
         Self::inject_operator_properties_prelude(code, stmts);
         Self::inject_container_descriptor_prelude(code, stmts);
-        // mrak: rak's runtime, ahead of everything (ADR mrak-0004).
-        Self::inject_rak_setting(code, stmts);
     }
 
     /// Prepend builtin prelude role definitions to `stmts` when the source

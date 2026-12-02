@@ -81,10 +81,15 @@ impl Interpreter {
     // name (`Test::Util` names `Iterator:D` in a signature while its test file
     // declares `class Iterator {}`), and a module that composes the role still
     // collides with a program that declares its own global `class Iterator`.
-    pub(super) fn inject_iterator_role_prelude(source: &CodeText<'_>, stmts: &mut Vec<Stmt>) {
+    pub(super) fn inject_iterator_role_prelude(
+        source: &CodeText<'_>,
+        stmts: &mut Vec<Stmt>,
+        force: bool,
+    ) {
         // `PredictiveIterator` is `role PredictiveIterator does Iterator`, so a
         // class composing it gets the same defaults (`skip-one`, ...).
-        let composes = source.contains_name("does Iterator")
+        let composes = force
+            || source.contains_name("does Iterator")
             || source.contains_name("but Iterator")
             || source.contains_name("does PredictiveIterator")
             || source.contains_name("but PredictiveIterator");

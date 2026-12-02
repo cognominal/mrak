@@ -16,8 +16,8 @@ use crate::value::ValueView;
 impl Interpreter {
     /// Whether the value on the stack top, the result of a statement call to
     /// the routine named by constant `name_idx`, runs its user `sink` method.
-    /// `false` for a value without one, for a code variable, for a multi with a
-    /// candidate that hands back a container and for a routine that does.
+    /// `false` for a value without one, for a multi with a candidate that
+    /// hands back a container and for a routine or `&code` callable that does.
     // Cost: O(1) when the value has no user `sink` (a tag probe, then one
     // method-table lookup for an instance); otherwise O(d) for the method
     // lookup, d = MRO depth, plus one routine lookup by name; a multi adds
@@ -81,6 +81,27 @@ impl Interpreter {
                 crate::runtime::lexical_imports::LexicalImport::Routine(def) => {
                     Self::sinks_declared_result(&def)
                 }
+            };
+        }
+        if let Some(callable) = self
+            .lexical_amp_override_for_call(code, name_idx)
+            .or_else(|| self.lexical_amp_var_callable(Some(code), &name))
+        {
+            return match callable.view() {
+                ValueView::Sub(data) => {
+                    !data.is_rw
+                        && !crate::opcode::body_uses_return_rw(&data.body)
+                        && if data.is_raw {
+                            crate::ast::result_decont::raw_result_is_fresh_call(&data.body)
+                        } else {
+                            crate::ast::result_decont::result_is_decontainerized(
+                                &data.param_defs,
+                                &data.body,
+                            ) && !(crate::runtime::utils::value_type_name(&callable) == "Block"
+                                && crate::ast::result_decont::block_result_is_container(&data.body))
+                        }
+                }
+                _ => false,
             };
         }
         if let Some(def) = self.resolve_function(&name) {

@@ -325,7 +325,11 @@ pub(crate) fn head(target: &Value, args: &[Value]) -> Option<Result<Value, Runti
     {
         return None;
     }
-    let n: i64 = match arg.view() {
+    let mut num_arg = arg;
+    while let ValueView::Mixin(inner, _) = num_arg.view() {
+        num_arg = inner;
+    }
+    let n: i64 = match num_arg.view() {
         ValueView::Int(i) => i,
         ValueView::Rat(num, den) => {
             if den == 0 {
@@ -396,7 +400,11 @@ pub(crate) fn tail(target: &Value, args: &[Value]) -> Option<Result<Value, Runti
     {
         return None;
     }
-    let n = match arg.view() {
+    let mut num_arg = arg;
+    while let ValueView::Mixin(inner, _) = num_arg.view() {
+        num_arg = inner;
+    }
+    let n = match num_arg.view() {
         ValueView::Int(i) if i > 0 => usize::try_from(i).unwrap_or(usize::MAX),
         ValueView::Int(_) => return Some(Ok(Value::seq(Vec::new()))),
         _ => return None,

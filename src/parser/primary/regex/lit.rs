@@ -1107,6 +1107,9 @@ pub(in crate::parser::primary) fn version_lit(input: &str) -> PResult<'_, Expr> 
 
 /// Parse a topicalized method call: .say, .uc, .defined, etc.
 pub(in crate::parser::primary) fn topic_method_call(input: &str) -> PResult<'_, Expr> {
+    if let Some(res) = crate::parser::rak::format_term(input) {
+        return res;
+    }
     if !input.starts_with('.') || input.starts_with("..") {
         return Err(PError::expected("topic method call"));
     }
@@ -1120,6 +1123,10 @@ pub(in crate::parser::primary) fn topic_method_call(input: &str) -> PResult<'_, 
         && !after_colons.starts_with(|c: char| c.is_alphanumeric() || c == '_')
     {
         return Err(PError::malformed("class-qualified postfix call"));
+    }
+    let after_hws = r.trim_start_matches([' ', '\t']);
+    if after_hws.is_empty() || after_hws.starts_with([';', '}', ')', '\n', '\r']) {
+        return Err(PError::malformed("postfix call"));
     }
     // Topic superscript powers use the same postfix syntax as explicit
     // invocants: `.³` means `$_ ** 3`, not a method named `³`. List::Divvy

@@ -698,7 +698,8 @@ pub(crate) fn native_function_1arg(name: &str, arg: &Value) -> Option<Result<Val
                 return None;
             }
             if let ValueView::Seq(items) = arg.view()
-                && crate::runtime::utils::sort_needs_dispatched_cmp(items.iter())
+                && (items.needs_touch()
+                    || crate::runtime::utils::sort_needs_dispatched_cmp(items.iter()))
             {
                 return None;
             }
@@ -750,6 +751,11 @@ pub(crate) fn native_function_1arg(name: &str, arg: &Value) -> Option<Result<Val
             }))
         }
         "rotate" => {
+            if let ValueView::Seq(body) = arg.view()
+                && body.needs_touch()
+            {
+                return None;
+            }
             if let Some(shape) = crate::runtime::utils::shaped_array_shape(arg) {
                 if shape.len() > 1 {
                     return Some(Err(RuntimeError::illegal_on_fixed_dimension_array(

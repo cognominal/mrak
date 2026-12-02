@@ -164,6 +164,19 @@ pub(in crate::parser) fn record_key(input: &str) -> MemoKey {
 
 /// A thread-local memoization table for parser results.
 ///
+/// The zero-based byte offset of `input` inside the buffer currently parsed, or
+/// `0` if `input` is outside the tracked buffer.
+// Cost: O(1).
+pub(crate) fn source_offset(input: &str) -> usize {
+    let scope = CURRENT_SCOPE.with(|c| c.get());
+    let ptr = input.as_ptr() as usize;
+    if ptr >= scope.start && ptr <= scope.end {
+        ptr - scope.start
+    } else {
+        0
+    }
+}
+
 /// Create a static instance via `ParseMemo::new()` referencing thread-local storage,
 /// then call `get()`, `store()`, `reset()`, and `stats()`.
 type MemoMap<T> = RefCell<HashMap<MemoKey, MemoEntry<T>>>;

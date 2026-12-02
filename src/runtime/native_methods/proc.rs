@@ -87,7 +87,7 @@ impl Interpreter {
         let new_proc = if shell {
             self.builtin_shell(args)?
         } else {
-            self.builtin_run(args)?
+            self.builtin_run_with_live_out(args, true)?
         };
         let ValueView::Instance {
             attributes: new_attrs,
@@ -249,9 +249,11 @@ impl Interpreter {
     /// cache its status in the finalized-proc map.
     // Cost: O(o), o = bytes of output collected.
     fn finalize_live_proc(pid: i64) {
-    if let Ok(mut map) = super::super::builtins_system::live_proc_map().lock()
-        && let Some(mut state) = map.remove(&pid)
-    {
+    let removed = super::super::builtins_system::live_proc_map()
+        .lock()
+        .ok()
+        .and_then(|mut map| map.remove(&pid));
+    if let Some(mut state) = removed {
         // Close stdin if still open
         if let Ok(mut stdin_map) = proc_stdin_map().lock() {
             stdin_map.remove(&(pid as u32));

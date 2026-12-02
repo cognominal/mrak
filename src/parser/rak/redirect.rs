@@ -455,7 +455,7 @@ fn hoist_declaration(stmt: Stmt) -> (Option<Stmt>, Stmt) {
 /// an output redirection or method arrow (`<a b>->map(…)`, `[<a b>]`, `(<z>)`).
 /// Mirrors rak's `<!before '<' <-[<>\n]>*? <-[<>\s]> '>' <![a..zA..Z_/'$]> >`.
 // Cost: O(l), l = length of the current line.
-fn looks_like_word_list(after_lt: &str) -> bool {
+pub(super) fn looks_like_word_list(after_lt: &str) -> bool {
     let line = after_lt.split('\n').next().unwrap_or(after_lt);
     let bytes = line.as_bytes();
     for (i, &b) in bytes.iter().enumerate() {

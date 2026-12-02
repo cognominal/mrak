@@ -52,20 +52,36 @@ fn setting_stmts() -> &'static [Stmt] {
 }
 
 impl Interpreter {
+    /// Whether rak's runtime setting is already live and visible in this interpreter.
+    // Cost: O(1).
+    pub(in crate::runtime) fn rak_setting_loaded(&self) -> bool {
+        self.resolve_function("RAK-RUN-COMMAND").is_some()
+            && self.env.contains_key("Rakudo::Internals::RakCatalog")
+            && !self
+                .types
+                .suppressed_names
+                .contains("Rakudo::Internals::RakCatalog")
+    }
+
     /// Prepend rak's runtime to `stmts` when the unit uses it: the rak parser
     /// emitted a runtime call since the last unit, or `code` names a `RAK-…`
-    /// routine.
+    /// routine. Returns whether the setting was prepended.
     // Cost: O(n), n = size of the unit's text view, plus one clone of the
     // setting's statements when it is prepended.
-    pub(in crate::runtime) fn inject_rak_setting(code: &CodeText<'_>, stmts: &mut Vec<Stmt>) {
+    pub(in crate::runtime) fn inject_rak_setting(
+        &self,
+        code: &CodeText<'_>,
+        stmts: &mut Vec<Stmt>,
+    ) -> bool {
         // Always take the flag, so it never leaks into the next unit.
         let emitted = crate::parser::rak::take_runtime_used();
-        if !emitted && !code.contains("RAK-") {
-            return;
+        if self.rak_setting_loaded() || (!emitted && !code.contains("RAK-")) {
+            return false;
         }
         let mut combined = setting_stmts().to_vec();
         combined.append(stmts);
         *stmts = combined;
+        true
     }
 }
 

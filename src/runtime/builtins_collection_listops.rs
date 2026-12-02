@@ -552,7 +552,10 @@ impl Interpreter {
             } else {
                 match arg.view() {
                     ValueView::Array(elems, ..) => items.extend(elems.iter().cloned()),
-                    ValueView::Seq(elems) => items.extend(elems.iter().cloned()),
+                    ValueView::Seq(elems) => {
+                        self.reify_seq_body(&elems)?;
+                        items.extend(elems.iter().cloned());
+                    }
                     ValueView::Range(..)
                     | ValueView::RangeExcl(..)
                     | ValueView::RangeExclStart(..)

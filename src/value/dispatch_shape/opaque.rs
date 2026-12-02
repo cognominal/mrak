@@ -168,13 +168,16 @@ pub(super) const fn opaque(
 
 /// The built-in classes whose instances have an opaque shape, beyond the one
 /// each shape is named after: `Lock::Soft` is answered by `Lock`'s methods.
-pub(super) const ALIASES: [(&str, DispatchShape); 6] = [
+pub(super) const ALIASES: [(&str, DispatchShape); 7] = [
     ("Lock::Soft", DispatchShape::Lock),
     // `Seq.from-loop(&body)`'s iterator: an `Iterator` whose state is its body.
     ("FromLoopIterator", DispatchShape::Iterator),
     // `Seq.new($iterator).head($n)`'s iterator (rakudo's `NextNValues`): an
     // `Iterator` over the wrapped one that stops after `$n` pulls.
     ("HeadIterator", DispatchShape::Iterator),
+    // `Proc.out.lines` on a live child: pulls one line at a time so downstream
+    // `.head($n)` can stop without slurping infinite writers like `yes`.
+    ("LivePipeLinesIterator", DispatchShape::Iterator),
     ("Perl", DispatchShape::RakuSystemic),
     // `$*ARGFILES` / `IO::ArgFiles.new(@files)`: a cat handle over the
     // program's arguments, answered by `IO::CatHandle`'s rows (#17754).

@@ -81,8 +81,12 @@ impl Interpreter {
     /// over it, or again over the role an earlier compunit loaded, is a
     /// redeclaration -- BSON::Simple). Parsed once and cached.
     // Cost: O(n) in the source scan, n = source bytes; the parse is once per process.
-    pub(super) fn inject_hash_ordered_prelude(source: &CodeText<'_>, stmts: &mut Vec<Stmt>) {
-        if !source.contains_name("Hash::Ordered")
+    pub(super) fn inject_hash_ordered_prelude(
+        source: &CodeText<'_>,
+        stmts: &mut Vec<Stmt>,
+        force: bool,
+    ) {
+        if (!force && !source.contains_name("Hash::Ordered"))
             || source.contains_name("use Hash::Ordered")
             || source.contains_name("need Hash::Ordered")
             || source.contains_name("class Hash::Ordered")

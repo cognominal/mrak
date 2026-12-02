@@ -399,6 +399,14 @@ fn junctive_level(input: &str, mode: ExprMode, and_level: bool) -> PResult<'_, E
         if let Some((op, len)) = parse_junction_infix_op_after(r, glued_left)
             && (op == JunctionInfixOp::All) == and_level
         {
+            if op == JunctionInfixOp::Any && crate::parser::rak::is_rak_mode() {
+                if crate::parser::rak::in_pipe() {
+                    break;
+                }
+                return Err(PError::fatal(
+                    "In rak, | is the pipe, not a junction: write any(…) instead".to_string(),
+                ));
+            }
             if let Some(prev) = last_junction
                 && matches!(
                     (prev, op),

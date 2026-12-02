@@ -49,6 +49,15 @@ impl Interpreter {
     }
 
     pub(super) fn builtin_run(&self, args: &[Value]) -> Result<Value, RuntimeError> {
+        self.builtin_run_with_live_out(args, false)
+    }
+
+    // Cost: spawns and (unless live) waits for the external command.
+    pub(super) fn builtin_run_with_live_out(
+        &self,
+        args: &[Value],
+        keep_out_live: bool,
+    ) -> Result<Value, RuntimeError> {
         if args.is_empty() {
             return Ok(Self::make_proc_instance(
                 -1,
@@ -255,8 +264,9 @@ impl Interpreter {
                     let _ = stdin.write_all(content.as_bytes());
                 }
 
-                let needs_live =
-                    (opts.capture_in && opts.in_pipe_content.is_none()) || piped_from_live;
+                let needs_live = (opts.capture_in && opts.in_pipe_content.is_none())
+                    || piped_from_live
+                    || (keep_out_live && opts.capture_out && !merge_to_capture);
                 if needs_live {
                     let stdin_handle = child.stdin.take();
                     // Store child in global map for later access

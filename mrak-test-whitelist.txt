@@ -33,6 +33,7 @@ t/14-redirection/rak/013-url-load.rak
 t/14-redirection/rak/014-url-post.rak
 t/14-redirection/rak/015-bare-host.rak
 t/14-redirection/rak/016-load-redir.rak
+t/14-redirection/rak/017-yaml.rak
 t/15-commands/rak/001-status.rak
 t/15-commands/rak/002-capture.rak
 t/15-commands/rak/003-arguments.rak
@@ -43,3 +44,19 @@ t/15-commands/rak/007-gating.raku
 t/15-commands/rak/008-aliases.rak
 t/15-commands/rak/009-aliases-gating.raku
 t/15-commands/rak/010-tilde.rak
+t/15-commands/rak/011-path-commands.rak
+t/16-pipelines/rak/001-commands.rak
+t/16-pipelines/rak/002-command-to-rak.rak
+t/16-pipelines/rak/003-rak-to-command.rak
+t/16-pipelines/rak/004-rak-stages.rak
+t/16-pipelines/rak/005-gating.raku
+t/16-pipelines/rak/006-formatter.rak
+t/16-pipelines/rak/007-formatter-gating.raku
+t/16-pipelines/rak/008-encode.rak
+t/16-pipelines/rak/009-catalog.rak
+t/16-pipelines/rak/010-topical.rak
+t/16-pipelines/rak/011-starts-and-lines.rak
+t/16-pipelines/rak/012-pipe-after-expr.rak
+t/16-pipelines/rak/013-interrupt.rak
+t/16-pipelines/rak/014-per-line.rak
+t/16-pipelines/rak/015-counts.rak

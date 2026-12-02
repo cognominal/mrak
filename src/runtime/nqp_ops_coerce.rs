@@ -230,8 +230,14 @@ impl Interpreter {
                     None => Value::int(0),
                 }
             }
-            // Cost: O(1).
-            "fromI_I" => operand(args, 0),
+            // Cost: O(d) in the integer's digits, plus O(m + a) when boxing into a user Int subclass.
+            "fromI_I" => {
+                let raw = int_value(operand(args, 0).to_bigint());
+                match self.box_native_into_class(args.get(1), raw.clone()) {
+                    Some(result) => return Some(result),
+                    None => raw,
+                }
+            }
 
             // -- boxing / native reads --
             // A class with an `is box_target` attribute, or a user subclass of

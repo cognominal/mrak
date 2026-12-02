@@ -654,7 +654,7 @@ impl Interpreter {
         // Gated on the PROSE-FREE view of the source: a module named only in a
         // comment or a Pod block must not switch a prelude on (GH #7611).
         let code = crate::runtime::source_code_text::CodeText::from_source(&preprocessed);
-        Self::inject_unit_preludes(&code, &mut stmts);
+        self.inject_unit_preludes(&code, &mut stmts);
         // Install EVERY END phaser this compunit declares — top-level, inside
         // a block, inside a sub or a method — before the VM runs a single
         // statement, in source order. That is what rakudo does (it installs at

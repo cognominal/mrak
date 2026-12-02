@@ -31,6 +31,11 @@ impl Interpreter {
         let cls = class_name.resolve();
         let mro = self.class_mro(&cls);
         for parent in mro.iter().skip(1) {
+            // `Iterator` / `PredictiveIterator` are roles whose built-in rows
+            // read internal cursor attributes, never a user class's own storage.
+            if crate::sym_in!(*parent, "Iterator" | "PredictiveIterator") {
+                continue;
+            }
             if let Some(owners) =
                 parent.with_str(crate::builtins::method_table::opaque_class_owners)
             {

@@ -350,7 +350,7 @@ fn sub_decl_body_parsed(
     // Parse params
     let has_explicit_signature = rest.starts_with('(');
     let mut signature_start = None;
-    let (rest, (params, mut param_defs, return_type)) = if has_explicit_signature {
+    let (rest, (mut params, mut param_defs, return_type)) = if has_explicit_signature {
         let (r, _) = parse_char(rest, '(')?;
         let (r, _) = ws(r)?;
         let sig_from = r;
@@ -567,6 +567,13 @@ fn sub_decl_body_parsed(
             ));
         }
         return Err(PError::expected("sub body '{ ... }'"));
+    }
+    if crate::parser::rak::is_rak_mode() {
+        crate::parser::rak::register_rak_sub_traits(&name, &traits.custom_traits);
+        if traits.custom_traits.iter().any(|(t, _)| t == "topical") {
+            params.push("topic".to_string());
+            param_defs.push(crate::parser::rak::topical_topic_param());
+        }
     }
     let slurpy_scope = super::outer_slurpy::enter_routine_body(&param_defs, false);
     let brace = rest;

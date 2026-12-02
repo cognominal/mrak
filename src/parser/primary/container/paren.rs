@@ -89,6 +89,7 @@ fn close_after_modified_statement(input: &str) -> Result<&str, PError> {
 }
 
 fn paren_expr_inner(input: &str) -> PResult<'_, Expr> {
+    let _pipe = crate::parser::rak::PipeGuard::enter(false);
     // Try the comprehensive parenthesized assignment parser first.
     // This handles complex LHS forms like %hash{...}, @arr[...], method calls, etc.
     if let Ok((rest, assign_expr)) = crate::parser::stmt::assign::try_parse_assign_expr(input) {
@@ -101,6 +102,10 @@ fn paren_expr_inner(input: &str) -> PResult<'_, Expr> {
     if let Ok((input, _)) = parse_char(input, ')') {
         // Empty parens = empty list
         return Ok((input, Expr::ArrayLiteral(Vec::new())));
+    }
+    // mrak: parenthesized rak pipeline (`(a | b | c)`).
+    if let Some(result) = crate::parser::rak::pipeline_in_parens(input) {
+        return result;
     }
     // mrak: parenthesized rak command / alias captures stdout or returns lines.
     if let Some(result) = crate::parser::rak::command_in_parens(input) {

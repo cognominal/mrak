@@ -424,7 +424,7 @@ impl Interpreter {
             // carries them; the unit gets them where it runs
             // (`run_eval_unit_stmts_body`), as it always did.
             let mut prelude = Vec::new();
-            Self::inject_unit_preludes(
+            self.inject_unit_preludes(
                 &crate::runtime::source_code_text::CodeText::from_unit(&stmts),
                 &mut prelude,
             );
@@ -590,7 +590,7 @@ impl Interpreter {
         Self::inject_deparse_prelude_for_unit(&mut stmts);
         // The unit has no source text of its own (it may be a tree): the
         // preludes it needs are asked of the names its tree uses (#16203).
-        Self::inject_unit_preludes(
+        self.inject_unit_preludes(
             &crate::runtime::source_code_text::CodeText::from_unit(&stmts),
             &mut stmts,
         );

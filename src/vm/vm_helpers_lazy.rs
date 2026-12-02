@@ -169,6 +169,52 @@ impl Interpreter {
             }
             return Ok(());
         }
+        if let ValueView::Instance {
+            class_name,
+            attributes,
+            ..
+        } = iterator.view()
+            && class_name == crate::sym!("LivePipeLinesIterator")
+        {
+            let (pid, is_err, remaining) = {
+                let attrs = attributes.as_map();
+                (
+                    attrs.get("live-pid").and_then(|v| v.as_int()).unwrap_or(-1),
+                    attrs.get("is-err").is_some_and(Value::truthy),
+                    attrs.get("remaining").cloned(),
+                )
+            };
+            let cell = match remaining.as_ref().map(Value::view) {
+                Some(ValueView::ContainerRef(cell)) => Some(cell),
+                _ => None,
+            };
+            let mut pulled = 0usize;
+            while pulled < limit {
+                if let Some(ref cell) = cell {
+                    let left = match cell.load().view() {
+                        ValueView::Int(n) => n,
+                        _ => 0,
+                    };
+                    if left <= 0 {
+                        break;
+                    }
+                    cell.store(Value::int(left - 1));
+                }
+                match crate::runtime::live_pipe_lines::read_line(pid, is_err) {
+                    Some(Some(line)) => {
+                        out.produced.push(Value::str(line));
+                        pulled += 1;
+                    }
+                    Some(None) | None => {
+                        if let Some(ref cell) = cell {
+                            cell.store(Value::int(0));
+                        }
+                        break;
+                    }
+                }
+            }
+            return Ok(());
+        }
         let mut pulled = 0usize;
         while pulled < limit {
             let val = self.call_method_with_values(iterator.clone(), "pull-one", vec![])?;
@@ -1581,11 +1627,17 @@ impl Interpreter {
         }
         match args {
             [] => Some(1),
-            [v] => match v.view() {
-                ValueView::Int(n) => Some(n.max(0) as usize),
-                ValueView::Num(f) => Some((f as i64).max(0) as usize),
-                _ => None,
-            },
+            [v] => {
+                let mut num = v;
+                while let ValueView::Mixin(inner, _) = num.view() {
+                    num = inner;
+                }
+                match num.view() {
+                    ValueView::Int(n) => Some(n.max(0) as usize),
+                    ValueView::Num(f) => Some((f as i64).max(0) as usize),
+                    _ => None,
+                }
+            }
             _ => None,
         }
     }

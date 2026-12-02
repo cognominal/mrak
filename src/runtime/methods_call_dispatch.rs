@@ -629,8 +629,14 @@ impl Interpreter {
         // step declined (an argument it does not admit, a named argument no row
         // declares) finds the row by the shape's owners here, which accepts any
         // argument as the class's per-site hooks did.
-        if let Some(owners) = crate::builtins::method_table::opaque_owners_of(&target)
-            .or_else(|| self.opaque_mro_owners_of(&target))
+        if let Some(owners) = crate::builtins::method_table::opaque_owners_of(&target).or_else(|| {
+            let user_override = target
+                .plain_instance_class()
+                .is_some_and(|c| self.has_user_method(c.as_str(), method));
+            (!user_override)
+                .then(|| self.opaque_mro_owners_of(&target))
+                .flatten()
+        })
             && !self.native_lever_a_user_override_sym(&target, Symbol::intern(method))
             && !self.enum_composes_role_method(&target, method)
             && let Some(answer) = crate::builtins::method_table::invoke_owner(

@@ -206,6 +206,8 @@ pub(super) static ROWS: &[MethodRow] = &[
             [] if matches!(target.view(), ValueView::Instance { .. }) => {
                 via_self_list(interp, &target, "head")
             }
+            // Allomorphs (`IntStr`, ...) declined by the pure scalar guard reach here.
+            [count] => super::list::head(&target, std::slice::from_ref(count)),
             _ => None,
         }
     }),

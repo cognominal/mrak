@@ -181,7 +181,11 @@ impl Interpreter {
         let Some(value) = arg else {
             return Ok(1);
         };
-        let parsed = match value.view() {
+        let mut num_val = value;
+        while let ValueView::Mixin(inner, _) = num_val.view() {
+            num_val = inner;
+        }
+        let parsed = match num_val.view() {
             ValueView::Int(i) => i,
             ValueView::BigInt(i) => {
                 let text = i.to_string();

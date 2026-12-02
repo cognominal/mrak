@@ -19,6 +19,8 @@ const PRELUDE_UNIT_SALT: u64 = 0x7072_656c_7564_6521;
 /// builtin prelude (see the module docs).
 // Cost: O(n), n = prelude source bytes.
 pub(crate) fn parse_prelude_source(src: &str) -> Result<(Vec<Stmt>, Option<String>), RuntimeError> {
+    // Built-in preludes are always plain Raku, even when first triggered inside a rak unit.
+    let _raku = crate::parser::rak::UnitModeGuard::enter(false);
     let unit_key = crate::precomp::content_hash(src.as_bytes()) ^ PRELUDE_UNIT_SALT;
     let session = crate::compiler::compile_session::content_parse_session_id(unit_key, 0);
     crate::anon_names::with_content_unit(session, || crate::parse_dispatch::parse_source(src))

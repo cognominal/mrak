@@ -104,6 +104,7 @@ pub(crate) fn package_body_block_with_captures<'a>(
 }
 
 pub(crate) fn block_inner(input: &str) -> PResult<'_, Vec<Stmt>> {
+    let _pipe = crate::parser::rak::PipeGuard::enter(false);
     let (input, stmts) = stmt_list_with_mode(input, false, true)?;
     let (input, _) = ws(input)?;
     let (input, _) =

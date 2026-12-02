@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use crate::ast::{BinaryForm, Expr, Stmt};
+use crate::ast::{BinaryForm, Expr, ParamDef, Stmt};
 use crate::parser::helpers::is_raku_identifier_start;
 use crate::parser::parse_result::{PError, PResult};
 use crate::symbol::Symbol;
@@ -30,15 +30,23 @@ thread_local! {
     /// lockstep with the parser's `SCOPES` stack.
     static ALIAS_SCOPES: RefCell<Vec<HashMap<String, AliasDef>>> =
         RefCell::new(vec![HashMap::new()]);
+    /// Lexical stack of routine names declared with `is topical`.
+    static TOPICAL_SCOPES: RefCell<Vec<HashSet<String>>> =
+        RefCell::new(vec![HashSet::new()]);
+    /// Lexical stack of routine names declared with `is reads<...>`.
+    static READS_SCOPES: RefCell<Vec<HashSet<String>>> =
+        RefCell::new(vec![HashSet::new()]);
 }
 
-/// Push a new lexical alias scope (called when entering a `{ }` block).
+/// Push a new lexical alias/trait scope (called when entering a `{ }` block).
 // Cost: O(1).
 pub(crate) fn push_alias_scope() {
     ALIAS_SCOPES.with(|s| s.borrow_mut().push(HashMap::new()));
+    TOPICAL_SCOPES.with(|s| s.borrow_mut().push(HashSet::new()));
+    READS_SCOPES.with(|s| s.borrow_mut().push(HashSet::new()));
 }
 
-/// Pop the innermost lexical alias scope (called when leaving a `{ }` block).
+/// Pop the innermost lexical alias/trait scope (called when leaving a `{ }` block).
 // Cost: O(1).
 pub(crate) fn pop_alias_scope() {
     ALIAS_SCOPES.with(|s| {
@@ -47,12 +55,82 @@ pub(crate) fn pop_alias_scope() {
             s.pop();
         }
     });
+    TOPICAL_SCOPES.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.len() > 1 {
+            s.pop();
+        }
+    });
+    READS_SCOPES.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.len() > 1 {
+            s.pop();
+        }
+    });
 }
 
-/// Reset all lexical alias scopes (called at compilation-unit / EVAL parse start).
+/// Reset all lexical alias/trait scopes (called at compilation-unit / EVAL parse start).
 // Cost: O(1).
 pub(crate) fn reset_alias_scopes() {
     ALIAS_SCOPES.with(|s| *s.borrow_mut() = vec![HashMap::new()]);
+    TOPICAL_SCOPES.with(|s| *s.borrow_mut() = vec![HashSet::new()]);
+    READS_SCOPES.with(|s| *s.borrow_mut() = vec![HashSet::new()]);
+}
+
+/// Whether `name` is one of rak's built-in topical table commands
+/// (`&RAK-BUILTIN-name` in `RakTable.rakumod`).
+// Cost: O(1).
+pub(super) fn is_rak_builtin(name: &str) -> bool {
+    matches!(
+        name,
+        "select" | "reject" | "drop" | "sort-by" | "get" | "table" | "into"
+    )
+}
+
+/// Whether `name` was declared with `is topical` in an enclosing scope.
+// Cost: O(d), d = scope nesting depth.
+pub(crate) fn is_topical_routine(name: &str) -> bool {
+    TOPICAL_SCOPES.with(|s| s.borrow().iter().rev().any(|frame| frame.contains(name)))
+}
+
+/// Whether `name` was declared with `is reads<...>` in an enclosing scope.
+// Cost: O(d), d = scope nesting depth.
+pub(crate) fn is_reads_routine(name: &str) -> bool {
+    READS_SCOPES.with(|s| s.borrow().iter().rev().any(|frame| frame.contains(name)))
+}
+
+/// Record `is topical` / `is reads` traits from a sub declaration in the current
+/// lexical scope.
+// Cost: O(t), t = custom traits on the sub.
+pub(crate) fn register_rak_sub_traits(name: &str, custom_traits: &[(String, Option<Expr>)]) {
+    if custom_traits.iter().any(|(t, _)| t == "topical") {
+        TOPICAL_SCOPES.with(|s| {
+            let mut scopes = s.borrow_mut();
+            if let Some(frame) = scopes.last_mut() {
+                frame.insert(name.to_string());
+            }
+        });
+    }
+    if custom_traits.iter().any(|(t, _)| t == "reads") {
+        READS_SCOPES.with(|s| {
+            let mut scopes = s.borrow_mut();
+            if let Some(frame) = scopes.last_mut() {
+                frame.insert(name.to_string());
+            }
+        });
+    }
+}
+
+/// The hidden `:topic($_) is raw` parameter appended to `sub ... is topical`
+/// so the body's `$_` receives the piped/topical input directly.
+// Cost: O(1).
+pub(crate) fn topical_topic_param() -> ParamDef {
+    let mut topic = ParamDef::blank("topic".to_string());
+    topic.named = true;
+    topic.named_alias = true;
+    topic.sub_signature = Some(vec![ParamDef::blank("_".to_string())]);
+    topic.traits = vec!["raw".to_string()];
+    topic
 }
 
 /// Look up `name` in the lexical alias scope stack, innermost first.
@@ -98,10 +176,9 @@ pub(crate) fn status_var(input: &str) -> Option<(&str, Expr)> {
     Some((after, runtime_call(routine, vec![])))
 }
 
-/// Whether `name` is a Raku/rak statement keyword (rak's `rak-keywords`),
-/// which cannot be used as a bare command or alias target.
+/// Whether `name` is a statement keyword (`rak-keywords`).
 // Cost: O(1) (fixed slice scan of 62 keywords).
-fn is_rak_keyword(name: &str) -> bool {
+pub(super) fn is_rak_keyword(name: &str) -> bool {
     const KEYWORDS: &[&str] = &[
         "if",
         "unless",
@@ -212,8 +289,8 @@ fn on_path(name: &str) -> bool {
 }
 
 /// Whether a bare identifier `name` in command position names a command, in
-/// rak's lookup order: keyword (no) -> alias -> `ls` (unless user-declared) ->
-/// known rak symbol (no) -> `cd`/`type` -> `$PATH`.
+/// rak's lookup order: keyword (no) -> alias -> builtin/`ls` (unless user-declared) ->
+/// `is topical` routine -> known rak symbol (no) -> `cd`/`type` -> `$PATH`.
 // Cost: O(d + p + s + log n), as `lookup_alias`, `is_known`, and `on_path`.
 fn is_command(name: &str) -> bool {
     if is_rak_keyword(name) {
@@ -222,9 +299,12 @@ fn is_command(name: &str) -> bool {
     if lookup_alias(name).is_some() {
         return true;
     }
-    if name == "ls" {
+    if name == "ls" || is_rak_builtin(name) {
         return !crate::parser::stmt::simple::is_declared_symbol_name(name)
             && !crate::parser::is_imported_function(name);
+    }
+    if is_topical_routine(name) {
+        return true;
     }
     if is_known(name) {
         return false;
@@ -235,19 +315,36 @@ fn is_command(name: &str) -> bool {
     on_path(name)
 }
 
+/// Whether `name` is a known routine callable without parentheses as a pipeline
+/// stage (matches rak's `rak-routine-can($name, 'signature')`).
+// Cost: O(s + log n), as `is_known`.
+pub(super) fn is_known_routine(name: &str) -> bool {
+    if is_rak_keyword(name) || crate::parser::stmt::simple::is_user_declared_type(name) {
+        return false;
+    }
+    crate::parser::stmt::simple::is_user_declared_sub(name)
+        || crate::parser::is_imported_function(name)
+        || crate::builtin_functions::is_builtin_function(name)
+        || (super::core_names::contains(name)
+            && name.chars().next().is_some_and(|c| c.is_ascii_lowercase())
+            && !matches!(name, "pi" | "e" | "i" | "tau" | "self"))
+}
+
 /// Horizontal whitespace prefix length (`' '` or `'\t'`).
 // Cost: O(g), g = length of horizontal whitespace.
-fn hws_len(input: &str) -> usize {
+pub(super) fn hws_len(input: &str) -> usize {
     input
         .find(|c: char| c != ' ' && c != '\t')
         .unwrap_or(input.len())
 }
 
 /// Whether `input` is at a valid command/alias statement terminator
-/// (`; | } | ) | \v | $ | #`). Does not consume the terminator.
+/// (`; | } | ) | \v | $ | #`) or at a pipe `|` (not `||`) inside a pipeline.
 // Cost: O(1).
-fn at_cmd_end(input: &str) -> bool {
-    input.is_empty() || input.starts_with([';', '}', ')', '\n', '\r', '#'])
+pub(super) fn at_cmd_end(input: &str) -> bool {
+    input.is_empty()
+        || input.starts_with([';', '}', ')', '\n', '\r', '#'])
+        || (super::in_pipe() && input.starts_with('|') && !input.starts_with("||"))
 }
 
 /// Split an alias body into words: horizontal whitespace separates words,
@@ -525,7 +622,7 @@ fn parse_rak_redir(input: &str) -> Result<Option<(&str, Expr)>, PError> {
     } else if let Some(after) = input.strip_prefix(">>") {
         (after, "append")
     } else if let Some(after) = input.strip_prefix('>') {
-        if after.is_empty() || after.starts_with([' ', '\t', '\n', '\r', ';', '}', ')']) {
+        if after.is_empty() || after.starts_with([' ', '\t', '\n', '\r', ';', '}', ')', '|']) {
             return Err(PError::fatal(
                 "A redirection is written touching its target: use >target".to_string(),
             ));
@@ -687,9 +784,168 @@ fn expand_aliases(mut name: String, mut forced: bool) -> (String, bool, Vec<Stri
     (name, forced, prefix, expanded_any)
 }
 
-/// Parse rak's `rak-command` starting at `input`.
-// Cost: O(n), n = length of the command statement.
-fn parse_rak_command(input: &str, capture: bool) -> Option<PResult<'_, Expr>> {
+/// Helper to build a `:key(value)` named argument expression.
+// Cost: O(1).
+pub(super) fn named_arg(key: &str, value: Expr) -> Expr {
+    Expr::Binary {
+        left: Box::new(str_lit(key)),
+        op: TokenKind::FatArrow,
+        right: Box::new(value),
+        form: BinaryForm::ColonPairValue,
+    }
+}
+
+/// Helper to build a `:key` boolean-true named argument expression.
+// Cost: O(1).
+pub(super) fn named_bool(key: &str) -> Expr {
+    Expr::Binary {
+        left: Box::new(str_lit(key)),
+        op: TokenKind::FatArrow,
+        right: Box::new(Expr::Literal(Value::TRUE)),
+        form: BinaryForm::ColonPairTrue,
+    }
+}
+
+/// A parsed `rak-command` before pipeline-stage lowering decides `:capture`,
+/// `:piped`, `:stdin`, and `:stage`.
+pub(super) struct ParsedCommand {
+    raw_name: String,
+    forced: bool,
+    tilde_expr: Option<(Expr, usize)>,
+    parsed_args: Vec<Expr>,
+    redirs: Vec<Expr>,
+    words: Vec<String>,
+    pub(super) offset: usize,
+}
+
+impl ParsedCommand {
+    /// Lower this parsed command into its runtime call expression.
+    // Cost: O(a + w), a = alias chain length, w = argument/redirection count.
+    pub(super) fn lower(
+        self,
+        capture: bool,
+        piped: bool,
+        stdin: Option<Expr>,
+        stage_offset: Option<usize>,
+    ) -> Result<Expr, PError> {
+        let (name, forced, prefix, expanded_any) =
+            expand_aliases(self.raw_name.clone(), self.forced);
+        let mut args: Vec<Expr> = prefix.iter().map(|w| str_lit(w)).collect();
+        args.extend(self.parsed_args);
+        let mut all_words = prefix;
+        all_words.extend(self.words);
+
+        let mut extra: Vec<Expr> = Vec::new();
+        if let Some(prev) = stdin {
+            extra.push(named_arg("stdin", prev));
+        }
+        if piped {
+            extra.push(named_bool("piped"));
+        }
+
+        let capture_lit = Expr::Literal(Value::int(i64::from(capture)));
+        let ast = if !forced
+            && expanded_any
+            && is_known(&name)
+            && !is_topical_routine(&name)
+            && !is_rak_builtin(&name)
+            && name != "ls"
+        {
+            if !self.redirs.is_empty() {
+                return Err(PError::fatal(format!(
+                    "The alias for the rak routine {name} cannot be redirected"
+                )));
+            }
+            if !extra.is_empty() {
+                return Err(PError::fatal(format!(
+                    "The alias for the rak routine {name} cannot be a pipeline stage"
+                )));
+            }
+            Expr::Call {
+                name: Symbol::intern(&name),
+                args,
+                listop: false,
+            }
+        } else if !forced && is_topical_routine(&name) {
+            if !self.redirs.is_empty() {
+                return Err(PError::fatal(format!("{name} cannot be redirected")));
+            }
+            let mut call_args = vec![Expr::CodeVar(name)];
+            call_args.extend(args);
+            call_args.extend(extra);
+            call_args.push(named_arg("topic", Expr::Var("_".to_string())));
+            runtime_call("RAK-TOPICAL-CALL", call_args)
+        } else if !forced && name == "cd" {
+            runtime_call("RAK-CD", args)
+        } else if !forced && name == "ls" {
+            if !self.redirs.is_empty() {
+                let mut call_args = vec![capture_lit];
+                call_args.extend(args);
+                call_args.extend(self.redirs);
+                call_args.extend(extra);
+                runtime_call("RAK-LS-REDIRECTED", call_args)
+            } else {
+                runtime_call("RAK-LS", args)
+            }
+        } else if !forced && is_rak_builtin(&name) {
+            if !self.redirs.is_empty() {
+                return Err(PError::fatal(format!("{name} cannot be redirected")));
+            }
+            let mut call_args = vec![Expr::CodeVar(format!("RAK-BUILTIN-{name}"))];
+            call_args.extend(args);
+            call_args.extend(extra);
+            call_args.push(named_arg("topic", Expr::Var("_".to_string())));
+            runtime_call("RAK-TOPICAL-CALL", call_args)
+        } else if !forced && name == "type" {
+            let mut name_exprs = Vec::with_capacity(all_words.len());
+            let mut known_exprs = Vec::with_capacity(all_words.len());
+            let mut alias_exprs = Vec::with_capacity(all_words.len());
+            for w in &all_words {
+                name_exprs.push(str_lit(w));
+                known_exprs.push(Expr::Literal(Value::int(i64::from(is_known(w)))));
+                alias_exprs.push(str_lit(
+                    lookup_alias(w).as_ref().map_or("", |d| d.text.as_str()),
+                ));
+            }
+            runtime_call(
+                "RAK-TYPE",
+                vec![
+                    Expr::ArrayLiteral(name_exprs),
+                    Expr::ArrayLiteral(known_exprs),
+                    capture_lit,
+                    Expr::ArrayLiteral(alias_exprs),
+                ],
+            )
+        } else {
+            let cmd_expr = match self.tilde_expr {
+                Some((t_expr, tilde_len)) => {
+                    Expr::StringInterpolation(vec![t_expr, str_lit(&self.raw_name[tilde_len..])])
+                }
+                None => str_lit(&name),
+            };
+            let mut call_args = vec![cmd_expr, capture_lit];
+            call_args.extend(args);
+            call_args.extend(self.redirs);
+            call_args.extend(extra);
+            if let Some(off) = stage_offset {
+                call_args.push(named_arg("stage", Expr::Literal(Value::int(off as i64))));
+            }
+            return Ok(runtime_call("RAK-RUN-COMMAND", call_args));
+        };
+        Ok(match stage_offset {
+            Some(off) => runtime_call(
+                "RAK-COUNT",
+                vec![Expr::Literal(Value::int(off as i64)), ast],
+            ),
+            None => ast,
+        })
+    }
+}
+
+/// Parse rak's `rak-command` parts starting at `input`.
+// Cost: O(n), n = length of the command.
+pub(super) fn parse_command_parts(input: &str) -> Option<PResult<'_, ParsedCommand>> {
+    let offset = crate::parser::memo::source_offset(input);
     let mut forced = false;
     let mut tilde_expr: Option<(Expr, usize)> = None;
     let (head_end, raw_name) = if let Some(after_caret) = input.strip_prefix('^') {
@@ -728,10 +984,9 @@ fn parse_rak_command(input: &str, capture: bool) -> Option<PResult<'_, Expr>> {
         let abs = &input[..end];
         let after = &input[end..];
         let delim = after.is_empty()
-            || after
-                .chars()
-                .next()
-                .is_some_and(|c| c.is_whitespace() || ";})".contains(c));
+            || after.chars().next().is_some_and(|c| {
+                c.is_whitespace() || ";})".contains(c) || (super::in_pipe() && c == '|')
+            });
         if !delim || !Path::new(abs).metadata().is_ok_and(|m| !m.is_dir()) {
             return None;
         }
@@ -767,6 +1022,10 @@ fn parse_rak_command(input: &str, capture: bool) -> Option<PResult<'_, Expr>> {
         }
         let after_ws = &rest[g..];
         if after_ws.starts_with('|') && !after_ws.starts_with("||") {
+            if super::in_pipe() {
+                rest = after_ws;
+                break;
+            }
             return None;
         }
         match parse_rak_redir(after_ws) {
@@ -794,68 +1053,31 @@ fn parse_rak_command(input: &str, capture: bool) -> Option<PResult<'_, Expr>> {
         return None;
     }
 
-    let (name, forced, prefix, expanded_any) = expand_aliases(raw_name.to_string(), forced);
-    let mut args: Vec<Expr> = prefix.iter().map(|w| str_lit(w)).collect();
-    args.extend(parsed_args);
-    let mut all_words = prefix;
-    all_words.extend(words);
+    Some(Ok((
+        rest,
+        ParsedCommand {
+            raw_name: raw_name.to_string(),
+            forced,
+            tilde_expr,
+            parsed_args,
+            redirs,
+            words,
+            offset,
+        },
+    )))
+}
 
-    let capture_lit = Expr::Literal(Value::int(i64::from(capture)));
-    let expr = if !forced && expanded_any && is_known(&name) {
-        if !redirs.is_empty() {
-            return Some(Err(PError::fatal(format!(
-                "The alias for the rak routine {name} cannot be redirected"
-            ))));
-        }
-        Expr::Call {
-            name: Symbol::intern(&name),
-            args,
-            listop: false,
-        }
-    } else if !forced && name == "cd" {
-        runtime_call("RAK-CD", args)
-    } else if !forced && name == "ls" {
-        if !redirs.is_empty() {
-            let mut call_args = vec![capture_lit];
-            call_args.extend(args);
-            call_args.extend(redirs);
-            runtime_call("RAK-LS-REDIRECTED", call_args)
-        } else {
-            runtime_call("RAK-LS", args)
-        }
-    } else if !forced && name == "type" {
-        let mut name_exprs = Vec::with_capacity(all_words.len());
-        let mut known_exprs = Vec::with_capacity(all_words.len());
-        let mut alias_exprs = Vec::with_capacity(all_words.len());
-        for w in &all_words {
-            name_exprs.push(str_lit(w));
-            known_exprs.push(Expr::Literal(Value::int(i64::from(is_known(w)))));
-            alias_exprs.push(str_lit(
-                lookup_alias(w).as_ref().map_or("", |d| d.text.as_str()),
-            ));
-        }
-        runtime_call(
-            "RAK-TYPE",
-            vec![
-                Expr::ArrayLiteral(name_exprs),
-                Expr::ArrayLiteral(known_exprs),
-                capture_lit,
-                Expr::ArrayLiteral(alias_exprs),
-            ],
-        )
-    } else {
-        let cmd_expr = match tilde_expr {
-            Some((t_expr, tilde_len)) => {
-                Expr::StringInterpolation(vec![t_expr, str_lit(&raw_name[tilde_len..])])
-            }
-            None => str_lit(&name),
-        };
-        let mut call_args = vec![cmd_expr, capture_lit];
-        call_args.extend(args);
-        call_args.extend(redirs);
-        runtime_call("RAK-RUN-COMMAND", call_args)
+/// Parse rak's `rak-command` starting at `input`.
+// Cost: O(n), n = length of the command statement.
+fn parse_rak_command(input: &str, capture: bool) -> Option<PResult<'_, Expr>> {
+    let (rest, parsed) = match parse_command_parts(input)? {
+        Ok(ok) => ok,
+        Err(e) => return Some(Err(e)),
     };
-    Some(Ok((rest, expr)))
+    Some(match parsed.lower(capture, false, None, None) {
+        Ok(expr) => Ok((rest, expr)),
+        Err(e) => Err(e),
+    })
 }
 
 /// In rak mode, a statement starting with `alias ...` or a command (`capture = 0`).

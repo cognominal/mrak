@@ -22,17 +22,19 @@ mod command;
 mod core_names;
 mod dotty;
 mod naked;
+mod pipeline;
 mod redirect;
 mod sigils;
 mod tlds;
 
 pub(crate) use crate::ast::rak_names::alias_attribute_name;
 pub(crate) use command::{
-    command_in_parens, command_statement, pop_alias_scope, push_alias_scope, reset_alias_scopes,
-    status_var,
+    command_in_parens, command_statement, pop_alias_scope, push_alias_scope,
+    register_rak_sub_traits, reset_alias_scopes, status_var, topical_topic_param,
 };
 pub(crate) use dotty::{bracket_arrow_error, dotty_subscript, topic_dotty};
 pub(crate) use naked::{juxtaposed, naked_string_term, tr_quote_follows};
+pub(crate) use pipeline::{format_term, pipeline_in_parens, pipeline_statement};
 pub(crate) use redirect::{
     statement_end as redirection_statement_end, statement_start as redirection_statement_start,
 };
@@ -52,6 +54,35 @@ thread_local! {
     /// Whether the rak parser emitted a call into rak's runtime (the setting)
     /// since the last [`take_runtime_used`].
     static RUNTIME_USED: Cell<bool> = const { Cell::new(false) };
+    /// Whether the parser is currently inside a rak pipeline stage where bare `|`
+    /// terminates the stage instead of being a junction error.
+    static IN_PIPE: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether the parser is inside a rak pipeline stage.
+// Cost: O(1).
+pub(crate) fn in_pipe() -> bool {
+    IN_PIPE.with(Cell::get)
+}
+
+/// RAII guard for [`IN_PIPE`].
+pub(crate) struct PipeGuard {
+    prev: bool,
+}
+
+impl PipeGuard {
+    // Cost: O(1).
+    pub(crate) fn enter(in_pipe: bool) -> Self {
+        let prev = IN_PIPE.with(|p| p.replace(in_pipe));
+        Self { prev }
+    }
+}
+
+impl Drop for PipeGuard {
+    // Cost: O(1).
+    fn drop(&mut self) {
+        IN_PIPE.with(|p| p.set(self.prev));
+    }
 }
 
 /// Note that the unit being parsed calls into rak's runtime.
@@ -201,6 +232,7 @@ pub(crate) fn method_dot_len(input: &str) -> usize {
 #[must_use = "dropping the guard restores the enclosing unit's mode at once"]
 pub(crate) struct UnitModeGuard {
     saved: bool,
+    saved_in_pipe: bool,
 }
 
 impl UnitModeGuard {
@@ -208,6 +240,7 @@ impl UnitModeGuard {
     pub(crate) fn enter(rak: bool) -> Self {
         Self {
             saved: RAK_MODE.with(|m| m.replace(rak)),
+            saved_in_pipe: IN_PIPE.with(|p| p.replace(false)),
         }
     }
 }
@@ -215,6 +248,7 @@ impl UnitModeGuard {
 impl Drop for UnitModeGuard {
     fn drop(&mut self) {
         RAK_MODE.with(|m| m.set(self.saved));
+        IN_PIPE.with(|p| p.set(self.saved_in_pipe));
     }
 }
 

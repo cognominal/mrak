@@ -294,6 +294,11 @@ fn statement(input: &str) -> PResult<'_, Stmt> {
         STMT_MEMO.store(input, &result);
         return result;
     }
+    // mrak: rak's pipelines (`a | b | c`).
+    if let Some(result) = crate::parser::rak::pipeline_statement(input) {
+        STMT_MEMO.store(input, &result);
+        return result;
+    }
     // mrak: rak's aliases and shell commands (`alias ...`, `cmd args`).
     if let Some(result) = crate::parser::rak::command_statement(input) {
         STMT_MEMO.store(input, &result);

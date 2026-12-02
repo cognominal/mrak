@@ -52,6 +52,84 @@ fn split_line(buf: &mut Vec<u8>, at_eof: bool, bin: bool) -> Option<String> {
     Some(String::from_utf8_lossy(&line).into_owned())
 }
 
+/// Close the live pipe end for `(pid, is_stderr)` without draining or waiting
+/// for the child, so writers such as `yes` receive `SIGPIPE` when reading
+/// stops early.
+// Cost: O(1).
+pub(crate) fn close_pipe(pid: i64, is_stderr: bool) {
+    let _ = take_pending(pid, is_stderr);
+    if let Ok(mut map) = live_proc_map().lock()
+        && let Some(state) = map.get_mut(&pid)
+    {
+        if is_stderr {
+            drop(state.child.stderr.take());
+        } else {
+            drop(state.child.stdout.take());
+        }
+    }
+}
+
+/// Read up to `count` raw bytes from the live pipe `(pid, is_stderr)`,
+/// draining any buffered read-ahead first. Returns `None` if `pid` is no
+/// longer in `live_proc_map`, or `Some(bytes)` (empty at EOF).
+// Cost: O(count) bytes read.
+pub(crate) fn read_bytes(pid: i64, is_stderr: bool, count: usize) -> Option<Vec<u8>> {
+    if count == 0 {
+        return Some(Vec::new());
+    }
+    let mut pending = take_pending(pid, is_stderr);
+    if !pending.is_empty() {
+        let take_n = count.min(pending.len());
+        let rest = pending.split_off(take_n);
+        if !rest.is_empty()
+            && let Ok(mut map) = pending_map().lock()
+        {
+            map.insert((pid, is_stderr), rest);
+        }
+        return Some(pending);
+    }
+    let (mut out, mut err) = {
+        let mut map = live_proc_map().lock().ok()?;
+        let state = map.get_mut(&pid)?;
+        let captured = if is_stderr {
+            state.capture_err
+        } else {
+            state.capture_out
+        };
+        if !captured {
+            return Some(Vec::new());
+        }
+        if is_stderr {
+            (None, state.child.stderr.take())
+        } else {
+            (state.child.stdout.take(), None)
+        }
+    };
+    let mut buf = vec![0u8; count.min(65536)];
+    let read = match (out.as_mut(), err.as_mut()) {
+        (Some(stdout), _) => crate::runtime::exit_aware_read::ExitAware(stdout).read(&mut buf),
+        (_, Some(stderr)) => crate::runtime::exit_aware_read::ExitAware(stderr).read(&mut buf),
+        _ => Ok(0),
+    };
+    if let Ok(mut map) = live_proc_map().lock()
+        && let Some(state) = map.get_mut(&pid)
+    {
+        if out.is_some() {
+            state.child.stdout = out.take();
+        }
+        if err.is_some() {
+            state.child.stderr = err.take();
+        }
+    }
+    match read {
+        Ok(n) => {
+            buf.truncate(n);
+            Some(buf)
+        }
+        Err(_) => Some(Vec::new()),
+    }
+}
+
 /// The next line of the live pipe `(pid, is_stderr)`: `None` when the
 /// process is no longer live (the caller reads its finalized output), or
 /// `Some(None)` at the end of the pipe.
